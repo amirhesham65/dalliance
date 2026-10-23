@@ -5,6 +5,7 @@
   "type": "module",
   "description": "The notebook model, .ipynb conversion, output normalizing, Verify's comparison and code checks, IPC contract, the Dalliance Cloud contract, the admin app's metrics and leaked tool-call cleanup, used by the renderer, the Electron main process, the cloud site and the backend.",
   "exports": {
+    "./chart-theme": "./src/chart-theme.ts",
     "./notebook": "./src/notebook.ts",
     "./ipynb": "./src/ipynb.ts",
     "./ipc": "./src/ipc.ts",
