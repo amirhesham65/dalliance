@@ -35,16 +35,16 @@ Pick or create the dev deployment when asked. That writes `packages/backend/.env
 
    Deploy it before the cloud site when a change touches both, so the site never calls a function that isn't there yet. The same goes for an app release that calls a new function.
 
-3. Vercel builds the cloud site from `main`.
+3. Deploy the cloud site from the repo root with `vercel deploy --prod`. The Vercel project isn't connected to Git, so nothing deploys on push. See [The Vercel project](#the-vercel-project).
 
 Production variables differ from development ones: a production `BETTER_AUTH_SECRET`, `SITE_URL=https://cloud.dalliance.io`, Polar's production token, webhook secret and product ids, and `POLAR_SERVER=production`., and `RESEND_API_KEY` for sign-in emails, with `dalliance.io` verified in Resend.
 
 ## The Vercel project
 
-The Vercel project for `cloud.dalliance.io` doesn't exist for this repo yet. When it's created, it needs:
+The Vercel project is `dalliance-cloud`, on the Hobby team. It has:
 
-- This repo, with `apps/cloud` as the root directory. Vercel then installs the whole pnpm workspace from the root, so `@dalliance/shared` and `@dalliance/brand` resolve, and runs the build in `apps/cloud`.
-- The production branch `main`.
-- The cloud site's variables from [accounts.md](accounts.md#configuration) and [billing.md](billing.md#configuration): `CONVEX_SITE_URL`, `CONVEX_URL`, `AUTH_PROXY_SECRET` and `AI_GATEWAY_API_KEY`. Never `ZERO_DATA_RETENTION` in production.
+- `apps/cloud` as the root directory, the Next.js preset and Node 24. Vercel installs the whole pnpm workspace from the root, so `@dalliance/shared` and `@dalliance/brand` resolve, and runs the build in `apps/cloud`.
+- No Git connection. Deploys come from `vercel deploy --prod` at the repo root, after `vercel link --project dalliance-cloud`. Connecting Git would also build branches that have no `apps/cloud`.
+- The variables `CONVEX_SITE_URL`, `CONVEX_URL`, `AUTH_PROXY_SECRET` (the same value as on the Convex deployment) and `AI_GATEWAY_API_KEY`, for production and preview.
+- `ZERO_DATA_RETENTION=off`, because the gateway refuses zero data retention on a Hobby team. Model calls run without it until the team moves to Pro. Then remove the variable and redeploy. See [billing.md](billing.md#zero-data-retention).
 - The domain `cloud.dalliance.io`.
-- A Pro or Enterprise plan on the team that owns `AI_GATEWAY_API_KEY`, so the gateway accepts zero data retention. See [billing.md](billing.md#zero-data-retention).
