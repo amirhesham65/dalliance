@@ -56,7 +56,49 @@ export type Metrics = {
   series: MetricsDay[]
   /** Models by cost within the range, highest first. */
   models: ModelMetrics[]
+  funnel: FunnelMetrics
+  spend: SpendMetrics
+  /** Sign-ups, first calls and paid conversions within the range, by where the account came from. */
+  sources: SourceMetrics[]
 }
+
+/** A count in a labelled bucket, for a distribution. */
+export type Bucket = { label: string; count: number }
+
+/** From sign-up to paying, all from server-side records. */
+export type FunnelMetrics = {
+  /** Starter grants issued, ever and within the range. */
+  starterGrants: { total: number; inRange: number }
+  /** Model cost on Starter credits within the range. */
+  starterCostUsd: number
+  /** Accounts whose first model call ever fell within the range. */
+  firstCalls: number
+  /**
+   * For accounts that signed up within the range: how long until their first model call. The median is over those
+   * that made one; `waiting` haven't yet.
+   */
+  signupToFirstCall: { medianHours: number | null; buckets: Bucket[]; waiting: number }
+  /** Checkouts opened and switches asked for within the range, from the checkout action. */
+  checkoutsStarted: number
+  switchesStarted: number
+  /** From Polar's webhooks, within the range. */
+  subscribed: number
+  /** New subscribers who held a Starter grant. */
+  starterToPro: number
+  monthlyToAnnual: number
+  annualToMonthly: number
+}
+
+/** Model spend per account within the range, by user id only. */
+export type SpendMetrics = {
+  /** Accounts by credits spent within the range, among those that spent any. */
+  buckets: Bucket[]
+  /** The ten biggest spenders. */
+  top: { userId: string; calls: number; credits: number; costUsd: number }[]
+}
+
+/** One `signupSource`, like `li` or `direct`. */
+export type SourceMetrics = { source: string; signups: number; firstCalls: number; conversions: number }
 
 export const metricsApi = {
   overview: makeFunctionReference<'query', { days: MetricsRange }, Metrics>('metrics:overview'),

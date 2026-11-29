@@ -9,6 +9,8 @@ export default defineSchema({
     model: v.string(),
     costMicros: v.number(),
     at: v.number(),
+    /** The plan the call ran on. Unset on calls recorded before Starter. */
+    plan: v.optional(v.union(v.literal('starter'), v.literal('pro'))),
   })
     .index('by_generation', ['generationId'])
     .index('by_user_at', ['userId', 'at']),
@@ -42,4 +44,25 @@ export default defineSchema({
     .index('by_user', ['userId', 'kind'])
     .index('by_email', ['emailKey', 'kind'])
     .index('by_ip', ['ipHash', 'createdAt']),
+  /**
+   * Server-side funnel events for the admin app: a checkout or a plan switch asked for, a new subscriber, a change
+   * of plan. Written by the checkout action and Polar's webhooks only; the app sends nothing.
+   */
+  funnelEvents: defineTable({
+    kind: v.union(v.literal('checkout_started'), v.literal('switch_started'), v.literal('subscribed'), v.literal('plan_changed')),
+    userId: v.string(),
+    /** The plan key asked for or now held. */
+    plan: v.string(),
+    /** On `plan_changed`, the plan before. */
+    from: v.optional(v.string()),
+    /** On `subscribed`, whether the account held a Starter grant: a Starter to Pro conversion. */
+    fromStarter: v.optional(v.boolean()),
+    at: v.number(),
+  }).index('by_at', ['at']),
+  /** The last plan seen per Polar subscription, so a webhook can tell a new subscriber and a plan change from a repeat. */
+  subscriptionPlans: defineTable({
+    subscriptionId: v.string(),
+    userId: v.union(v.string(), v.null()),
+    plan: v.string(),
+  }).index('by_subscription', ['subscriptionId']),
 })

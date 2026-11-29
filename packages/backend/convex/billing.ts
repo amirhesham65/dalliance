@@ -2,7 +2,7 @@ import type { GenericCtx } from '@convex-dev/better-auth'
 import { Polar } from '@convex-dev/polar'
 import type { BillingStatus, PlanKey, PlanOption } from '@dalliance/shared/cloud'
 import { ConvexError, v } from 'convex/values'
-import { components } from './_generated/api'
+import { components, internal } from './_generated/api'
 import type { DataModel } from './_generated/dataModel'
 import { action, internalAction, query } from './_generated/server'
 import { authComponent } from './auth'
@@ -14,6 +14,19 @@ const env = (name: string) => process.env[name]?.trim() || undefined
 const PLANS: Record<PlanKey, string> = { pro: env('POLAR_PRODUCT_PRO') ?? '', pro_annual: env('POLAR_PRODUCT_PRO_ANNUAL') ?? '' }
 
 const production = env('POLAR_SERVER') === 'production'
+
+/** The plan key behind a Polar product id, or null for a product that isn't one of ours. */
+export const planKeyOf = (productId: string | null | undefined): PlanKey | null =>
+  (Object.entries(PLANS) as [PlanKey, string][]).find(([, id]) => id && id === productId)?.[0] ?? null
+
+/**
+ * The user a subscription webhook is about: the `userId` our checkout put in its metadata, which Polar copies onto
+ * the subscription, or the customer's, which the component sets when it creates one.
+ */
+export function webhookUser(data: { metadata?: unknown; customer?: { metadata?: unknown; externalId?: string | null } | null }): string | null {
+  const from = (m: unknown) => (m && typeof m === 'object' && typeof (m as { userId?: unknown }).userId === 'string' ? (m as { userId: string }).userId : null)
+  return from(data.metadata) ?? from(data.customer?.metadata) ?? data.customer?.externalId ?? null
+}
 
 /** The signed-in user, for billing. Throws when there's none. */
 async function billingUser(ctx: GenericCtx<DataModel>) {
@@ -130,6 +143,7 @@ export const checkout = action({
     const current = await polar.getCurrentSubscription(ctx, { userId })
     const change = planChange(current, productId, Object.values(PLANS).filter(Boolean))
     if (typeof change === 'object') throw new ConvexError(change.refuse)
+    await ctx.runMutation(internal.funnel.checkoutStarted, { userId, plan, kind: change })
     if (change === 'switch') {
       await polar.changeSubscription(ctx, { productId })
       return { url: null }

@@ -13,7 +13,7 @@ const MICROS = 1_000_000
  * Users see credits; the ledger keeps the gateway's real cost in millionths of a dollar. CREDITS_PER_USD says how
  * many credits a dollar of model cost uses, 100 unless set, so a credit is a cent.
  */
-function creditsPerUsd() {
+export function creditsPerUsd() {
   const rate = Number(process.env.CREDITS_PER_USD?.trim())
   return Number.isFinite(rate) && rate > 0 ? rate : 100
 }
@@ -282,9 +282,9 @@ export const record = internalMutation({
       .unique()
     if (seen) return
     const costMicros = Math.round(costUsd * MICROS)
-    await ctx.db.insert('usage', { userId, generationId, model, costMicros, at: Date.now() })
     // Calls count toward the period they were made in, even when the webhook for a renewal lands later
     const periodStart = spendPeriod(plan, await polar.getCurrentSubscription(ctx, { userId }))
+    await ctx.db.insert('usage', { userId, generationId, model, costMicros, at: Date.now(), plan: periodStart === STARTER_PERIOD ? 'starter' : 'pro' })
     const row = await ctx.db
       .query('spend')
       .withIndex('by_user_period', (q) => q.eq('userId', userId).eq('periodStart', periodStart))

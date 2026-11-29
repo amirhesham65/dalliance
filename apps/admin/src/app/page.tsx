@@ -1,4 +1,4 @@
-import { METRICS_RANGES, type Metrics, type MetricsRange } from '@dalliance/shared/metrics'
+import { type Bucket, METRICS_RANGES, type Metrics, type MetricsRange } from '@dalliance/shared/metrics'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -6,7 +6,7 @@ import { DailyChart } from '@/components/metrics/DailyChart'
 import { Kpi } from '@/components/metrics/Kpi'
 import { RangePicker } from '@/components/metrics/RangePicker'
 import { deploymentName, readMetrics } from '@/lib/convex'
-import { cost, money, number, percent } from '@/lib/format'
+import { cost, hours, money, number, percent } from '@/lib/format'
 
 const toRange = (value: string | string[] | undefined): MetricsRange => METRICS_RANGES.find((d) => String(d) === value) ?? 30
 
@@ -75,6 +75,102 @@ function Dashboard({ m }: { m: Metrics }) {
         </ChartCard>
       </section>
 
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Funnel">
+        <Kpi label="Starter grants" value={number(m.funnel.starterGrants.inRange)} detail={`${number(m.funnel.starterGrants.total)} ever · ${cost(m.funnel.starterCostUsd)} Starter cost in ${range}`} />
+        <Kpi label="First model calls" value={number(m.funnel.firstCalls)} detail={`Accounts whose first call was in ${range}`} />
+        <Kpi label="Checkouts started" value={number(m.funnel.checkoutsStarted)} detail={`${number(m.funnel.switchesStarted)} plan switches asked for`} />
+        <Kpi label="New subscribers" value={number(m.funnel.subscribed)} detail={`${number(m.funnel.starterToPro)} from Starter`} />
+        <Kpi label="Monthly to annual" value={number(m.funnel.monthlyToAnnual)} detail={`${number(m.funnel.annualToMonthly)} annual to monthly`} />
+      </section>
+
+      <section className="grid gap-3 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Sign-up to first call</CardTitle>
+            <CardDescription>
+              Accounts that signed up in the last {range}
+              {m.funnel.signupToFirstCall.medianHours != null ? ` · median ${hours(m.funnel.signupToFirstCall.medianHours)}` : ''}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Buckets rows={[...m.funnel.signupToFirstCall.buckets, { label: 'No call yet', count: m.funnel.signupToFirstCall.waiting }]} unit="Accounts" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Spend per account</CardTitle>
+            <CardDescription>Credits spent in the last {range}, among accounts that spent any</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Buckets rows={m.spend.buckets} unit="Accounts" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Top spenders</CardTitle>
+            <CardDescription>By user id, over the last {range}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {m.spend.top.length ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>User id</TableHead>
+                    <TableHead className="text-right">Calls</TableHead>
+                    <TableHead className="text-right">Credits</TableHead>
+                    <TableHead className="text-right">Cost</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {m.spend.top.map((t) => (
+                    <TableRow key={t.userId}>
+                      <TableCell className="font-mono text-xs">{t.userId}</TableCell>
+                      <TableCell className="text-right tabular-nums">{number(t.calls)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{number(Math.round(t.credits))}</TableCell>
+                      <TableCell className="text-right tabular-nums">{cost(t.costUsd)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">No spend in the last {range}.</p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Where accounts come from</CardTitle>
+            <CardDescription>By sign-up source over the last {range}; direct when the sign-up carried none</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {m.sources.length ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Source</TableHead>
+                    <TableHead className="text-right">Sign-ups</TableHead>
+                    <TableHead className="text-right">First calls</TableHead>
+                    <TableHead className="text-right">Paid</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {m.sources.map((s) => (
+                    <TableRow key={s.source}>
+                      <TableCell className="font-mono text-xs">{s.source}</TableCell>
+                      <TableCell className="text-right tabular-nums">{number(s.signups)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{number(s.firstCalls)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{number(s.conversions)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">No sign-ups in the last {range}.</p>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
       <Card>
         <CardHeader>
           <CardTitle>Models</CardTitle>
@@ -110,6 +206,35 @@ function Dashboard({ m }: { m: Metrics }) {
         </CardContent>
       </Card>
     </>
+  )
+}
+
+/** A distribution as a table with a bar per row, so it reads at a glance without a chart. */
+function Buckets({ rows, unit }: { rows: Bucket[]; unit: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.count))
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead />
+          <TableHead className="w-1/2" />
+          <TableHead className="text-right">{unit}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.label}>
+            <TableCell>{r.label}</TableCell>
+            <TableCell>
+              <div className="h-2 rounded-full bg-muted">
+                <div className="h-2 rounded-full bg-(--chart-1)" style={{ width: `${(r.count / max) * 100}%` }} />
+              </div>
+            </TableCell>
+            <TableCell className="text-right tabular-nums">{number(r.count)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 

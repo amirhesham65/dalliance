@@ -1,8 +1,9 @@
-import { METRICS_RANGES, type Metrics, type MetricsDay, type MetricsRange, type ModelMetrics } from '@dalliance/shared/metrics'
+import { type Bucket, METRICS_RANGES, type Metrics, type MetricsDay, type MetricsRange, type ModelMetrics, type SourceMetrics } from '@dalliance/shared/metrics'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import { internalQuery } from './_generated/server'
 import { polar } from './billing'
+import { creditsPerUsd } from './usage'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MICROS = 1_000_000
@@ -12,7 +13,55 @@ const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 export type MetricsUser = { id: string; createdAt: number; emailVerified: boolean }
 export type MetricsSubscription = { status: string; amount: number | null; recurringInterval: string | null; cancelAtPeriodEnd: boolean }
-export type MetricsCall = { userId: string; model: string; costMicros: number; at: number }
+export type MetricsCall = { userId: string; model: string; costMicros: number; at: number; plan?: 'starter' | 'pro' }
+
+/** The server-side records behind the funnel, spend and source numbers. */
+export type FunnelInput = {
+  /** Every Starter grant. */
+  grants: { userId: string; createdAt: number }[]
+  /** Funnel events within the range. */
+  events: { kind: string; userId: string; plan: string; from?: string; fromStarter?: boolean; at: number }[]
+  /** Each account's first model call ever, for the accounts that made one. */
+  firstCalls: { userId: string; at: number }[]
+  /** `signupSource` per account. An account without one is `direct`. */
+  sources: { userId: string; source: string }[]
+  creditsPerUsd: number
+}
+
+const NO_FUNNEL: FunnelInput = { grants: [], events: [], firstCalls: [], sources: [], creditsPerUsd: 100 }
+const HOUR_MS = 60 * 60 * 1000
+
+/** The buckets for the time from sign-up to first call, in hours. */
+const WAIT_BUCKETS: [string, number][] = [
+  ['Under an hour', 1],
+  ['1 to 24 hours', 24],
+  ['1 to 7 days', 24 * 7],
+  ['7 to 30 days', 24 * 30],
+  ['Over 30 days', Infinity],
+]
+
+/** The buckets for credits spent per account. */
+const SPEND_BUCKETS: [string, number][] = [
+  ['Under 1 credit', 1],
+  ['1 to 10', 10],
+  ['10 to 100', 100],
+  ['100 to 1,000', 1000],
+  ['1,000 or more', Infinity],
+]
+
+/** Counts values into buckets by upper bound, exclusive. */
+function bucket(values: number[], bounds: [string, number][]): Bucket[] {
+  const counts = bounds.map(([label]) => ({ label, count: 0 }))
+  for (const value of values) counts[bounds.findIndex(([, below]) => value < below)].count += 1
+  return counts
+}
+
+function median(values: number[]) {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = sorted.length >> 1
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
 
 /** Monthly revenue from one subscription, in cents. Yearly plans count a twelfth. */
 function monthlyCents(sub: MetricsSubscription) {
@@ -24,7 +73,7 @@ function monthlyCents(sub: MetricsSubscription) {
 }
 
 /** The admin app's numbers from the raw rows. Pure, so it's tested without a database. */
-export function summarize(days: MetricsRange, now: number, users: MetricsUser[], subs: MetricsSubscription[], calls: MetricsCall[]): Metrics {
+export function summarize(days: MetricsRange, now: number, users: MetricsUser[], subs: MetricsSubscription[], calls: MetricsCall[], funnel: FunnelInput = NO_FUNNEL): Metrics {
   // Today counts as one of the days, so a 7-day range is today and the six before it
   const start = Date.parse(dayOf(now - (days - 1) * DAY_MS))
   const buckets = new Map<string, MetricsDay & { users: Set<string> }>()
@@ -75,6 +124,38 @@ export function summarize(days: MetricsRange, now: number, users: MetricsUser[],
     if (sub.status === 'active') mrrCents += monthlyCents(sub)
   }
 
+  // The funnel, all from server-side records
+  const inRange = (at: number) => at >= start
+  const firstCall = new Map(funnel.firstCalls.map((c) => [c.userId, c.at]))
+  const cohort = users.filter((u) => inRange(u.createdAt))
+  const waits = cohort.flatMap((u) => (firstCall.has(u.id) ? [Math.max(0, firstCall.get(u.id)! - u.createdAt) / HOUR_MS] : []))
+  const events = funnel.events.filter((e) => inRange(e.at))
+  const count = (test: (e: FunnelInput['events'][number]) => boolean) => events.filter(test).length
+  let starterMicros = 0
+  const spenders = new Map<string, { calls: number; costMicros: number }>()
+  for (const call of calls) {
+    if (!inRange(call.at)) continue
+    if (call.plan === 'starter') starterMicros += call.costMicros
+    const spender = spenders.get(call.userId) ?? { calls: 0, costMicros: 0 }
+    spender.calls += 1
+    spender.costMicros += call.costMicros
+    spenders.set(call.userId, spender)
+  }
+  const toCredits = (micros: number) => (micros / MICROS) * funnel.creditsPerUsd
+
+  // Each account's source, `direct` without one
+  const sourceOf = new Map(funnel.sources.map((s) => [s.userId, s.source]))
+  const sources = new Map<string, SourceMetrics>()
+  const tally = (userId: string, field: 'signups' | 'firstCalls' | 'conversions') => {
+    const source = sourceOf.get(userId) ?? 'direct'
+    const row = sources.get(source) ?? { source, signups: 0, firstCalls: 0, conversions: 0 }
+    row[field] += 1
+    sources.set(source, row)
+  }
+  for (const u of cohort) tally(u.id, 'signups')
+  for (const c of funnel.firstCalls) if (inRange(c.at)) tally(c.userId, 'firstCalls')
+  for (const e of events) if (e.kind === 'subscribed') tally(e.userId, 'conversions')
+
   return {
     at: now,
     days,
@@ -85,6 +166,29 @@ export function summarize(days: MetricsRange, now: number, users: MetricsUser[],
     models: [...models.entries()]
       .map(([model, m]): ModelMetrics => ({ model, calls: m.calls, costUsd: m.costMicros / MICROS }))
       .sort((a, b) => b.costUsd - a.costUsd),
+    funnel: {
+      starterGrants: { total: funnel.grants.length, inRange: funnel.grants.filter((g) => inRange(g.createdAt)).length },
+      starterCostUsd: starterMicros / MICROS,
+      firstCalls: funnel.firstCalls.filter((c) => inRange(c.at)).length,
+      signupToFirstCall: { medianHours: median(waits), buckets: bucket(waits, WAIT_BUCKETS), waiting: cohort.length - waits.length },
+      checkoutsStarted: count((e) => e.kind === 'checkout_started'),
+      switchesStarted: count((e) => e.kind === 'switch_started'),
+      subscribed: count((e) => e.kind === 'subscribed'),
+      starterToPro: count((e) => e.kind === 'subscribed' && e.fromStarter === true),
+      monthlyToAnnual: count((e) => e.kind === 'plan_changed' && e.from === 'pro' && e.plan === 'pro_annual'),
+      annualToMonthly: count((e) => e.kind === 'plan_changed' && e.from === 'pro_annual' && e.plan === 'pro'),
+    },
+    spend: {
+      buckets: bucket(
+        [...spenders.values()].map((s) => toCredits(s.costMicros)),
+        SPEND_BUCKETS,
+      ),
+      top: [...spenders.entries()]
+        .sort((a, b) => b[1].costMicros - a[1].costMicros)
+        .slice(0, 10)
+        .map(([userId, s]) => ({ userId, calls: s.calls, credits: toCredits(s.costMicros), costUsd: s.costMicros / MICROS })),
+    },
+    sources: [...sources.values()].sort((a, b) => b.signups - a.signups || b.conversions - a.conversions || a.source.localeCompare(b.source)),
   }
 }
 
@@ -125,6 +229,21 @@ export const overview = internalQuery({
       .withIndex('by_creation_time', (q) => q.gte('_creationTime', since))
       .collect()
 
-    return summarize(days, now, users, subs, calls)
+    // One row per account at most, so these grow with accounts, not with use
+    const grants = await ctx.db.query('grants').collect()
+    const firstCalls: FunnelInput['firstCalls'] = []
+    for (const user of users) {
+      const first = await ctx.db
+        .query('usage')
+        .withIndex('by_user_at', (q) => q.eq('userId', user.id))
+        .first()
+      if (first) firstCalls.push({ userId: user.id, at: first.at })
+    }
+    const events = await ctx.db
+      .query('funnelEvents')
+      .withIndex('by_at', (q) => q.gte('at', since))
+      .collect()
+
+    return summarize(days, now, users, subs, calls, { grants, events, firstCalls, sources: [], creditsPerUsd: creditsPerUsd() })
   },
 })
