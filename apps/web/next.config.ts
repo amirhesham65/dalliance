@@ -8,6 +8,20 @@ const config: NextConfig = {
   // The new home page was previewed at /v2 before it replaced the old one; links to it land on the home page
   redirects: async () => [{ source: '/v2', destination: '/', permanent: true }],
   headers: async () => [
+    // Blog posts' sample files download rather than open, and stay out of search so the post ranks instead
+    ...(
+      [
+        ['csv', 'text/csv; charset=utf-8'],
+        ['ipynb', 'application/x-ipynb+json'],
+      ] as const
+    ).map(([ext, type]) => ({
+      source: `/samples/:slug/:file([^/]+\\.${ext})`,
+      headers: [
+        { key: 'Content-Type', value: type },
+        { key: 'Content-Disposition', value: 'attachment' },
+        { key: 'X-Robots-Tag', value: 'noindex' },
+      ],
+    })),
     {
       source: '/:path*',
       headers: [

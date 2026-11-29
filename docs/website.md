@@ -182,6 +182,7 @@ Each post opens with YAML frontmatter:
 | `updated` | No | The day it last changed in a way worth telling search engines, as `YYYY-MM-DD`. Defaults to `date`. Sets `dateModified`, `article:modified_time` and the sitemap date |
 | `author` | No | Defaults to `site.author` |
 | `draft` | No | `true` shows the post under `next dev`, marked Draft and `noindex`, and leaves it out of production builds, the sitemap and the feed |
+| `samples` | No | Files readers can download to follow along, like `[trial.csv, survival.ipynb]`. See [Sample files](#sample-files) |
 
 `blog.ts` checks the frontmatter when the site builds and fails with the file's name if a field is missing or mistyped, so a broken post never ships half-rendered.
 
@@ -197,6 +198,18 @@ export const cover = { light, dark, alt: '…' }
 `CoverImage` draws it rounded under the post's header, loading first since it's the largest thing above the fold, and beside each post on the index. `dark` is optional; when it's there, a dark page shows it and only it loads. `blog.ts` checks the cover's shape and alt text too.
 
 Sources are GFM footnotes: `[^1]` in the text and `[^1]: …` at the end. They collect under a Sources label at the bottom of the post, each with a link back. `remarkRehypeOptions` in `next.config.ts` names that heading. MDX only hands elements with a place in the source to `mdx-components.tsx`, and the footnotes' `<section>` and heading have none, so `[data-footnotes]` in `globals.css` styles those two; the calls, the list and its paragraphs go through the component map as usual.
+
+### Sample files
+
+A recipe post can offer its data and notebook for download. Put the files in `public/samples/<slug>/`, named in lowercase with `.csv` or `.ipynb`, and list them in the post's frontmatter:
+
+```yaml
+samples: [trial.csv, survival.ipynb]
+```
+
+The post then ends its body with a Sample files list of plain download links to `/samples/<slug>/<file>`. `sampleHref()` in `blog.ts` builds the path. The build fails with the post's name if a listed file is missing from `public/samples/<slug>/` or a name isn't a lowercase `.csv` or `.ipynb`, so a broken link never ships.
+
+`next.config.ts` sets each type's headers on `/samples/<slug>/<file>`: `Content-Type: text/csv; charset=utf-8` or `application/x-ipynb+json`, `Content-Disposition: attachment` so it downloads rather than opens, and `X-Robots-Tag: noindex` so the post ranks rather than the raw file. The site's security headers apply too. The sitemap doesn't list them, and `robots.txt` doesn't block them, since a crawler that may not fetch a file never sees its `noindex`. Other file types under `/samples/` get no special headers, so stick to the two.
 
 `@next/mdx` compiles the posts, wrapped around the config in `next.config.ts`. Its plugins are `remark-gfm` for tables, `remark-frontmatter` and `remark-mdx-frontmatter` to read the frontmatter as a `frontmatter` export, and `rehype-slug` to give each heading an id for links. Turbopack can't take plugin functions, so they're named as strings. `@next/mdx` is pinned to the same version as `next` in the catalog; bump them together.
 

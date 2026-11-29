@@ -110,6 +110,22 @@ export default async function BlogPost({ params }: PageProps<'/blog/[slug]'>) {
         <div className={`${wrap} py-14 sm:py-20`}>
           <div className="mx-auto max-w-[680px] min-w-0 text-[17px] leading-[1.7] text-(--s-soft)">
             <Body />
+            {post.samples.length > 0 && (
+              <section aria-labelledby="samples" className="mt-12 border-t border-(--s-line) pt-8">
+                <h2 id="samples" className="text-[18px] font-semibold text-(--s-ink)">
+                  Sample files
+                </h2>
+                <ul className="mt-3 space-y-2">
+                  {post.samples.map((sample) => (
+                    <li key={sample.name}>
+                      <a href={sample.href} download className="font-mono text-[15px] text-(--s-ink) underline underline-offset-4 hover:no-underline">
+                        {sample.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         </div>
       </article>

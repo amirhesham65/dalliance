@@ -17,7 +17,18 @@ export type Post = {
   /** Shown by `next dev`, left out of production builds, the sitemap and the feed */
   draft: boolean
   cover: Cover | null
+  /** Files readers can download to follow along, from `samples:` in the frontmatter. See `sampleHref()` */
+  samples: Sample[]
 }
+
+/** A downloadable sample file, served from `public/samples/<slug>/<name>` as an attachment. */
+export type Sample = { name: string; href: string }
+
+/** Sample files are CSV data or a notebook. next.config.ts sets each type's headers */
+const SAMPLE = /^[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9_-]+)*\.(?:csv|ipynb)$/
+
+/** Where a post's sample file is served. */
+export const sampleHref = (slug: string, name: string) => `/samples/${slug}/${name}`
 
 /** The image across the top of a post, from `export const cover` in its file. `dark` shows on a dark page. */
 export type Cover = { light: StaticImageData; dark?: StaticImageData; alt: string }
@@ -36,6 +47,11 @@ export async function loadPost(slug: string): Promise<{ post: Post; Body: MDXCon
   if (!exists) return null
   const mod: { default: MDXContent; frontmatter?: unknown; cover?: unknown } = await import(`@/content/blog/${slug}.mdx`)
   const post = { ...readFrontmatter(slug, mod.frontmatter), cover: readCover(slug, mod.cover) }
+  // A missing sample fails the build rather than publishing a broken download link
+  for (const sample of post.samples) {
+    const there = await access(join(process.cwd(), 'public', sample.href)).then(() => true, () => false)
+    if (!there) throw new Error(`Blog post ${slug}.mdx lists ${sample.name} in samples, but public${sample.href} doesn't exist`)
+  }
   if (post.draft && !showDrafts) return null
   return { post, Body: mod.default }
 }
@@ -57,7 +73,7 @@ export async function listPosts(): Promise<Post[]> {
 function readFrontmatter(slug: string, fm: unknown): Omit<Post, 'cover'> {
   const where = `Blog post ${slug}.mdx`
   if (!fm || typeof fm !== 'object') throw new Error(`${where} has no frontmatter. Start it with title, description and date between --- lines`)
-  const { title, description, date, updated, author, draft } = fm as Record<string, unknown>
+  const { title, description, date, updated, author, draft, samples } = fm as Record<string, unknown>
   if (typeof title !== 'string' || !title.trim()) throw new Error(`${where} needs a title`)
   if (typeof description !== 'string' || !description.trim()) throw new Error(`${where} needs a description`)
   const day = readDay(date)
@@ -66,7 +82,18 @@ function readFrontmatter(slug: string, fm: unknown): Omit<Post, 'cover'> {
   if (!changed || changed < day) throw new Error(`${where}: updated must be a YYYY-MM-DD on or after date`)
   if (author !== undefined && typeof author !== 'string') throw new Error(`${where}: author must be text`)
   if (draft !== undefined && typeof draft !== 'boolean') throw new Error(`${where}: draft must be true or false`)
-  return { slug, title: title.trim(), description: description.trim(), date: day, updated: changed, author: author?.trim() || site.author, draft: draft ?? false }
+  if (samples !== undefined && (!Array.isArray(samples) || !samples.every((s) => typeof s === 'string' && SAMPLE.test(s))))
+    throw new Error(`${where}: samples must be a list of .csv or .ipynb file names in lowercase, like [trial.csv, survival.ipynb]`)
+  return {
+    slug,
+    title: title.trim(),
+    description: description.trim(),
+    date: day,
+    updated: changed,
+    author: author?.trim() || site.author,
+    draft: draft ?? false,
+    samples: ((samples as string[] | undefined) ?? []).map((name) => ({ name, href: sampleHref(slug, name) })),
+  }
 }
 
 function readDay(value: unknown): string | null {
