@@ -3,7 +3,7 @@ import { Manrope } from 'next/font/google'
 import { GeistSerif } from 'geist/font/serif/variable'
 import { Demo } from '@/components/demo/Demo'
 import { Showcase } from '@/components/v2/Showcase'
-import { Articles, Careful, Closing, Faq, Footer, NotCards, Pricing, Privacy, Prompts, Reproducible, Statement, TrustStrip } from '@/components/v2/Sections'
+import { Articles, Careful, Closing, Faq, Footer, Pricing, Privacy, Prompts, Reproducible, Statement, TrustStrip, Versus } from '@/components/v2/Sections'
 import { BigMark, Download, Nav, band, h1, serif, wrap } from '@/components/v2/parts'
 import { listPosts } from '@/lib/blog'
 import { site } from '@/lib/site'
@@ -72,7 +72,7 @@ export default async function V2() {
         <Careful />
         <Privacy />
         <Prompts />
-        <NotCards />
+        <Versus />
         <Pricing />
         <Faq />
         <Articles posts={posts} />

@@ -71,14 +71,6 @@ export function TrustStrip() {
   )
 }
 
-function Glyph({ children }: { children: ReactNode }) {
-  return (
-    <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-(--v-card) font-mono text-[14px] font-medium text-(--v-ink)" aria-hidden>
-      {children}
-    </span>
-  )
-}
-
 /* ------------------------------------------------------------------ Statement */
 
 /**
@@ -649,37 +641,59 @@ function PromptArt({ art }: { art: Art }) {
   )
 }
 
-/* ------------------------------------------------------------------ What it is not */
+/* ------------------------------------------------------------------ Versus */
 
-const nots: { title: string; sub: string; body: string; glyph: string }[] = [
-  { title: 'Not a chat', sub: 'A notebook you can rerun', glyph: '[ ]', body: 'Each answer stays next to its code and its results, in cells you can rerun top to bottom tomorrow, or next year.' },
-  { title: 'Not a coding course', sub: 'No Python needed', glyph: 'Aa', body: "You never have to read the code. It's there for when you, a reviewer or a statistician want to check it." },
-  { title: 'Not a black box', sub: 'Assumptions underlined', glyph: '</>', body: 'Every answer underlines what it assumed. Click one to pick another reading, and it rewrites the cell.' },
-  { title: 'Not in the cloud', sub: 'Python runs on your Mac', glyph: '~/', body: 'Your files, notebooks and calculations stay on your machine. Only what the assistant reads goes to the model.' },
-  { title: 'Not locked in', sub: 'Standard Jupyter files', glyph: '.nb', body: "Open your notebooks in Jupyter, archive them with your data, or send them to a colleague who doesn't use Dalliance." },
-  { title: 'Not another API bill', sub: 'One plan', glyph: '$', body: 'Pro is $19.99 a month and includes the AI. No API keys and no accounts with each provider.' },
+// Fit, not capability: Claude Code and Codex can run code and edit notebooks too. Keep every line true of both
+const versus: [string, string, string][] = [
+  ['Made for', 'Software developers', 'Researchers who analyse data'],
+  ['Where you work', 'A terminal or a code editor', 'A notebook, in plain English'],
+  ['What you get back', 'Code changes to review', 'An answer, its table and chart, and the code that made them'],
+  ['Checking the work', 'You read the changes and run them', 'It runs each cell, checks its charts and underlines what it assumed'],
+  ['A year later', 'Rerunning is up to your setup', 'Verify reruns the notebook against the versions it recorded'],
+  ['Getting started', 'Command line, Git and your own Python setup', 'A Mac app that installs the science libraries for you'],
 ]
 
-export function NotCards() {
+/** Dalliance next to the coding agents researchers may have heard of, as a plain table */
+export function Versus() {
   return (
-    <section aria-labelledby="not" className={band}>
+    <section aria-labelledby="versus-h" className={band}>
       <div className={wrap}>
-        <h2 id="not" className={h2}>
-          What it is not
-        </h2>
-        <div className="mt-14 gap-4 sm:mt-24 sm:columns-2 lg:columns-3">
-          {nots.map((n) => (
-            <article key={n.title} className="mb-4 break-inside-avoid rounded-[15px] bg-(--v-tile) p-8">
-              <header className="flex items-center gap-5">
-                <Glyph>{n.glyph}</Glyph>
-                <div>
-                  <h3 className={`${serif} text-[21px] leading-[1.25] text-(--v-ink)`}>{n.title}</h3>
-                  <p className="text-[16px] text-(--v-muted)">{n.sub}</p>
-                </div>
-              </header>
-              <p className="mt-7 text-[17px] leading-[1.6] text-(--v-ink)">{n.body}</p>
-            </article>
-          ))}
+        <div className="max-w-[760px]">
+          <h2 id="versus-h" className={h1}>
+            Built for research,
+            <br />
+            not software.
+          </h2>
+          <p className="mt-5 max-w-[56ch] text-[17px] leading-[1.5] text-(--v-muted)">
+            Claude Code and Codex are excellent coding agents for developers. Dalliance is the same idea, shaped around analysis.
+          </p>
+        </div>
+
+        <div className="mt-14 sm:mt-20">
+          {/* Column heads, from sm up. On a phone each row stacks and names its own columns */}
+          <div className="hidden grid-cols-[1fr_1.4fr_1.6fr] gap-6 pb-4 text-[13px] font-semibold tracking-[0.06em] uppercase sm:grid">
+            <span />
+            <span className="text-(--v-muted)">Claude Code, Codex</span>
+            <span className="flex items-center gap-2 text-(--v-ink)">
+              <BigMark className="h-3.5" />
+              Dalliance
+            </span>
+          </div>
+          <dl className="border-b border-(--v-line)">
+            {versus.map(([label, them, us]) => (
+              <div key={label} className="grid gap-x-6 gap-y-2 border-t border-(--v-line) py-6 sm:grid-cols-[1fr_1.4fr_1.6fr] sm:items-baseline">
+                <dt className="text-[14px] font-medium text-(--v-muted)">{label}</dt>
+                <dd className="text-[16px] leading-[1.5] text-(--v-muted)">
+                  <span className="mr-2 text-[12px] font-semibold tracking-[0.06em] uppercase sm:hidden">Coding agents</span>
+                  {them}
+                </dd>
+                <dd className="text-[17px] leading-[1.5] font-medium text-(--v-ink)">
+                  <span className="mr-2 text-[12px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase sm:hidden">Dalliance</span>
+                  {us}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
     </section>
