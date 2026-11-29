@@ -1,10 +1,11 @@
-import { PROXY_HEADER, REFUSAL_TYPE } from '@dalliance/shared/cloud'
+import { CLIENT_IP_HEADER, type EffectivePlan, type ModelAccess, PROXY_HEADER, REFUSAL_TYPE } from '@dalliance/shared/cloud'
 import { after, type NextRequest } from 'next/server'
-import { filterModelList, modelsOf, qualifyingModels, withZeroDataRetention } from '@/lib/zdr'
+import { PRO_ONLY, lockedModels, planAllows } from '@/lib/plans'
+import { filterModelList, modelCatalog, modelsOf, withZeroDataRetention } from '@/lib/zdr'
 
 // The desktop app's models run through here, on Dalliance's AI Gateway key. Each call is checked against the
-// caller's plan in Convex first, runs with zero data retention, and its cost is recorded there once the gateway
-// reports it. See docs/billing.md
+// caller's plan in Convex first, and against the models that plan runs, runs with zero data retention, and its cost
+// is recorded there once the gateway reports it. See docs/billing.md
 export const maxDuration = 300
 
 const GATEWAY = 'https://ai-gateway.vercel.sh'
@@ -18,8 +19,11 @@ const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim() || null
 const retentionOff = process.env.ZERO_DATA_RETENTION?.trim() === 'off'
 if (retentionOff) console.warn('ZERO_DATA_RETENTION=off: model calls run without zero data retention')
 
-/** The only gateway endpoints the app needs: writing with a model, and the model list. */
-const ROUTES: Record<string, 'GET' | 'POST'> = { 'language-model': 'POST', config: 'GET' }
+/**
+ * The only gateway endpoints the app needs: writing with a model, and the model list. `access` is the proxy's own:
+ * the caller's plan and the listed models it can't run, which the gateway's list has no room for.
+ */
+const ROUTES: Record<string, 'GET' | 'POST'> = { 'language-model': 'POST', config: 'GET', access: 'GET' }
 
 /**
  * An error in the gateway's own shape, so the app's AI SDK shows the message as written. The type is ours on
@@ -35,16 +39,20 @@ const UNAVAILABLE = "Hosted models aren't available right now. We're on it. Try 
 
 const NOT_OFFERED = "Dalliance Cloud only offers models that run with zero data retention and can read images, and this one doesn't. Choose another model in Settings."
 
-type Authorized = { ok: true; userId: string } | { ok: false; status: number; message: string }
+type Authorized = { ok: true; userId: string; plan: EffectivePlan } | { ok: false; status: number; message: string }
 
-/** Asks Convex who the caller is and whether they may spend. `account` only checks the sign-in. */
-async function authorize(token: string, check: 'account' | 'spend'): Promise<Authorized> {
-  const res = await fetch(`${convex}/gateway/authorize${check === 'account' ? '?check=account' : ''}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, [PROXY_HEADER]: secret! },
-  }).catch(() => null)
-  const body = res ? ((await res.json().catch(() => null)) as { ok?: boolean; userId?: string; message?: string } | null) : null
-  if (res?.ok && body?.ok && body.userId) return { ok: true, userId: body.userId }
+/**
+ * Asks Convex who the caller is, which plan they're on, and whether they may spend. `account` only checks the
+ * sign-in. The caller's IP goes along, from Vercel's x-real-ip, which Vercel sets itself: Convex claims Starter
+ * credits with it on a first call. Nothing the app sends can set it.
+ */
+async function authorize(token: string, check: 'account' | 'spend', ip: string | null): Promise<Authorized> {
+  const headers: Record<string, string> = { authorization: `Bearer ${token}`, [PROXY_HEADER]: secret! }
+  if (ip) headers[CLIENT_IP_HEADER] = ip
+  const res = await fetch(`${convex}/gateway/authorize${check === 'account' ? '?check=account' : ''}`, { method: 'POST', headers }).catch(() => null)
+  const body = res ? ((await res.json().catch(() => null)) as { ok?: boolean; userId?: string; plan?: string; message?: string } | null) : null
+  // A plan Convex didn't name counts as Starter, the one that runs fewer models
+  if (res?.ok && body?.ok && body.userId) return { ok: true, userId: body.userId, plan: body.plan === 'pro' ? 'pro' : 'starter' }
   // Pass on Convex's own messages for sign-in and plan problems, never its raw errors
   if (res && [401, 402, 503].includes(res.status) && typeof body?.message === 'string') return { ok: false, status: res.status, message: body.message }
   return { ok: false, status: 502, message: "Couldn't check your plan. Try again in a moment." }
@@ -79,7 +87,7 @@ async function costOf(generationId: string): Promise<number | null> {
 }
 
 /** Reads the whole reply, finds the generation id the gateway put in it, and records what it cost. */
-async function meter(reply: ReadableStream<Uint8Array>, userId: string, model: string) {
+async function meter(reply: ReadableStream<Uint8Array>, userId: string, model: string, plan: EffectivePlan) {
   const text = await new Response(reply).text().catch(() => '')
   const generationId = /"(?:generationId|id)"\s*:\s*"(gen_[A-Za-z0-9]+)"/.exec(text)?.[1]
   if (!generationId) return console.error('model call without a generation id, not billed', { userId, model })
@@ -88,7 +96,8 @@ async function meter(reply: ReadableStream<Uint8Array>, userId: string, model: s
   const res = await fetch(`${convex}/gateway/report`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', [PROXY_HEADER]: secret! },
-    body: JSON.stringify({ userId, generationId, model, costUsd }),
+    // The plan the call was authorized on, so its cost lands on that plan's credits
+    body: JSON.stringify({ userId, generationId, model, costUsd, plan }),
   }).catch(() => null)
   if (!res?.ok) console.error('recording usage failed', { userId, generationId, status: res?.status })
 }
@@ -100,18 +109,23 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
   if (!token) return refuse(401, 'Sign in to Dalliance to run prompts.')
 
-  const who = await authorize(token, path === 'config' ? 'account' : 'spend')
+  const who = await authorize(token, path === 'language-model' ? 'spend' : 'account', request.headers.get('x-real-ip'))
   if (!who.ok) return refuse(who.status, who.message)
 
-  const allowed = await qualifyingModels()
-  if (!allowed) return refuse(502, "Couldn't check which models are available. Try again in a moment.")
+  const catalog = await modelCatalog()
+  if (!catalog) return refuse(502, "Couldn't check which models are available. Try again in a moment.")
+  const allowed = catalog.ids
+  if (path === 'access') return Response.json({ plan: who.plan, locked: lockedModels(who.plan, catalog) } satisfies ModelAccess)
 
   let body: string | undefined
   if (path === 'language-model') {
     const call = (await request.json().catch(() => null)) as Record<string, unknown> | null
     if (typeof call !== 'object' || call === null || Array.isArray(call)) return refuse(400, "The model call wasn't valid.")
     // The model and any gateway fallbacks, so a fallback can't reach a model the list leaves out
-    if (!modelsOf(request.headers.get('ai-language-model-id') ?? '', call).every((id) => allowed.has(id))) return refuse(403, NOT_OFFERED)
+    const models = modelsOf(request.headers.get('ai-language-model-id') ?? '', call)
+    if (!models.every((id) => allowed.has(id))) return refuse(403, NOT_OFFERED)
+    // The plan's models too, fallbacks included, so Starter can't reach a Pro model through one
+    if (!models.every((id) => planAllows(who.plan, id, catalog.prices))) return refuse(403, PRO_ONLY)
     body = JSON.stringify(retentionOff ? call : withZeroDataRetention(call))
   }
 
@@ -136,7 +150,7 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
   if (path !== 'language-model' || !upstream.body) return new Response(upstream.body, { status: upstream.status, headers: clientHeaders(upstream) })
 
   const [toClient, toMeter] = upstream.body.tee()
-  after(() => meter(toMeter, who.userId, request.headers.get('ai-language-model-id') ?? 'unknown'))
+  after(() => meter(toMeter, who.userId, request.headers.get('ai-language-model-id') ?? 'unknown', who.plan))
   return new Response(toClient, { status: upstream.status, headers: clientHeaders(upstream) })
 }
 

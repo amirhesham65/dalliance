@@ -85,3 +85,21 @@ describe('the model list', () => {
     expect(filterModelList(null, new Set(['a/in']))).toEqual({ models: [] })
   })
 })
+
+describe('prices', () => {
+  it('reads the base input and output price per token, and nothing when either is missing', async () => {
+    const { priceOf } = await import('./zdr')
+    expect(priceOf({ pricing: { input: '0.000002', output: '0.00001', input_cache_read: '0.0000001' } })).toEqual({ input: 0.000002, output: 0.00001 })
+    expect(priceOf({ pricing: { input: '0.000002' } })).toBeNull()
+    expect(priceOf({ pricing: { input: 'free', output: '0' } })).toBeNull()
+    expect(priceOf({ pricing: { input: '-1', output: '0' } })).toBeNull()
+    expect(priceOf({})).toBeNull()
+  })
+
+  it('come with the qualifying models in the catalog', async () => {
+    const { zdr } = await load(() => Response.json({ data: [{ ...MODELS[0], pricing: { input: '0.000002', output: '0.00001' } }, MODELS[1]] }))
+    const catalog = await zdr.modelCatalog()
+    expect([...catalog!.ids]).toEqual(['anthropic/claude-sonnet-5.5', 'openai/gpt-6-luna'])
+    expect([...catalog!.prices]).toEqual([['anthropic/claude-sonnet-5.5', { input: 0.000002, output: 0.00001 }]])
+  })
+})
