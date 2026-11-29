@@ -3,7 +3,7 @@
 // Pages are static, so a request's ?ref= or utm_* can never reach their HTML; this guards the paths themselves,
 // like a layout default leaking onto another route. See docs/website.md#canonical-urls
 import { readdir, readFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 
 const root = join(process.cwd(), '.next/server/app')
 const origin = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://dalliance.io').replace(/\/$/, '')
@@ -21,7 +21,8 @@ async function pages(dir) {
 const problems = []
 let checked = 0
 for (const file of await pages(root)) {
-  const name = relative(root, file).replace(/\.html$/, '')
+  // URL paths use forward slashes, Windows paths don't
+  const name = relative(root, file).split(sep).join('/').replace(/\.html$/, '')
   const html = await readFile(file, 'utf8')
   const canonicals = [...html.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1])
   checked += 1
