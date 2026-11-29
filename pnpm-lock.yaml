@@ -307,6 +307,9 @@ importers:
       '@dalliance/brand':
         specifier: workspace:*
         version: link:../../packages/brand
+      '@dalliance/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@mdx-js/loader':
         specifier: ^3.1.1
         version: 3.1.1

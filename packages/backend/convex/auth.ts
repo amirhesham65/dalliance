@@ -4,7 +4,8 @@ import { convex } from '@convex-dev/better-auth/plugins'
 import type { BetterAuthPlugin } from 'better-auth'
 import { betterAuth } from 'better-auth/minimal'
 import { magicLink } from 'better-auth/plugins'
-import { CLIENT_IP_HEADER, DESKTOP_SCHEME, PROXY_HEADER } from '@dalliance/shared/cloud'
+import { sanitizeSource } from '@dalliance/shared/attribution'
+import { CLIENT_IP_HEADER, DESKTOP_SCHEME, PROXY_HEADER, SIGNUP_SOURCE_HEADER } from '@dalliance/shared/cloud'
 import { components, internal } from './_generated/api'
 import type { DataModel } from './_generated/dataModel'
 import { query } from './_generated/server'
@@ -62,6 +63,20 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
     // Isolates don't share memory, so limits are counted in the database
     rateLimit: { enabled: true, storage: 'database' },
     advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
+    databaseHooks: {
+      user: {
+        create: {
+          // Where a new account came from, once, at creation. Only the cloud site's auth proxy sets the header, from
+          // the website's first-party cookie, on the request that opens a sign-in link; every request here came
+          // through it (proxyOnly), and it drops any value a caller sent. Never from the desktop app
+          after: async (user, context) => {
+            if (!('runMutation' in ctx)) return
+            const raw = context?.headers?.get(SIGNUP_SOURCE_HEADER) ?? context?.request?.headers.get(SIGNUP_SOURCE_HEADER)
+            await ctx.runMutation(internal.funnel.recordSignup, { userId: user.id, source: sanitizeSource(raw) })
+          },
+        },
+      },
+    },
     plugins: [
       proxyOnly(),
       // Email only: a link to the address signs in, or signs up, and proves the address, which billing relies on

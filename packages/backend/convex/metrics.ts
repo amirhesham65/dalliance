@@ -244,6 +244,8 @@ export const overview = internalQuery({
       .withIndex('by_at', (q) => q.gte('at', since))
       .collect()
 
-    return summarize(days, now, users, subs, calls, { grants, events, firstCalls, sources: [], creditsPerUsd: creditsPerUsd() })
+    const sources = (await ctx.db.query('signups').collect()).map(({ userId, source }) => ({ userId, source }))
+
+    return summarize(days, now, users, subs, calls, { grants, events, firstCalls, sources, creditsPerUsd: creditsPerUsd() })
   },
 })

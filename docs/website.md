@@ -25,6 +25,7 @@ src/app/
   sitemap.ts, robots.ts, manifest.ts
   icon.svg, apple-icon.tsx, favicon.ico
   opengraph-image.tsx, twitter-image.tsx   both render socialCard()
+src/proxy.ts             sets the attribution cookie on a first landing with a source, see Attribution
 public/
   install.sh             the Terminal installer, served at /install.sh. See releasing.md
   makers/                colour marks of model makers, for the home page
@@ -71,11 +72,24 @@ Every download button links to `/download`, with `?from=` naming the button, and
 
 `layout.tsx` renders `<Analytics />` from `@vercel/analytics/next`, which counts page views without cookies. It only sends data from a Vercel deployment with Web Analytics turned on in the project's dashboard, never from `next dev` or a local `next start`. There are no custom events.
 
+### Attribution
+
+Which links bring visitors and sign-ups, counted without a script or a third party. `src/proxy.ts` (Next.js 16's renamed middleware) runs on pages and `/download`. On a landing without the cookie, it takes a source from `?ref=` (short channel codes: `li` LinkedIn, `bx` Bluesky, `x`, `rd` Reddit), else `utm_source`, else the referring site's host without `www.`, ignoring Dalliance's own hosts, and sets it in one first-party cookie, `dalliance_ref`. The pure rules are `landingSource()` and `sanitizeSource()` in `packages/shared/src/attribution.ts`, tested there, since the website has no test runner.
+
+- **First touch wins.** A request that already has the cookie sets nothing, and a direct visit, with no source, sets nothing either, so the first landing that names a source is the one kept.
+- **Sanitized strictly:** lowercase, only `a-z`, `0-9`, `.`, `_` and `-`, at most 32 characters. Anything else is dropped, and an empty result sets nothing.
+- **The cookie:** `Domain=dalliance.io` on dalliance.io and its subdomains, so `cloud.dalliance.io`, where sign-in happens, reads it too, and no `Domain` anywhere else, like previews and localhost. `Path=/`, `SameSite=Lax`, `Secure`, `HttpOnly` (no page script reads it), 90 days (`ATTRIBUTION_MAX_AGE`).
+- **Downloads** log it as `source`, see [Download log](#download-log).
+- **Sign-ups:** the cloud site's auth proxy reads the cookie only on `GET /api/auth/magic-link/verify`, the request that opens a sign-in link and creates a new account, sanitizes it again, and passes it to Convex in `x-dalliance-signup-source` (`SIGNUP_SOURCE_HEADER`), dropping any value a caller sent. Better Auth's `databaseHooks.user.create.after` in `packages/backend/convex/auth.ts` writes it to the `signups` table, keyed by user id, once; `direct` without one. It's never overwritten and never taken from the desktop app, whose requests never open a link. A link opened in a different browser from the one that landed counts as `direct`.
+- The admin app breaks sign-ups, first model calls and paid conversions down by it, see [admin.md](admin.md#what-the-numbers-mean).
+
+Vercel Web Analytics is unchanged and doesn't read the cookie. The privacy page describes the cookie, the download log's `source` and the account's `signupSource`.
+
 ### Download log
 
 This is a stopgap until downloads are counted somewhere better. `download/route.ts` pushes one JSON entry per download onto the `downloads` list in an Upstash Redis store, added from the Vercel Marketplace. It writes in `after()`, once the redirect has gone out, so a slow or failed write never delays the download. Bots are skipped, and so is everything when the Redis variables are unset, which covers `next dev`.
 
-Each entry holds `t` (ISO time), `installer`, `from`, `country`, `region`, `city`, `referrer`, `browser`, `os` and `device`. `referrer` is the page path when the click came from the site, otherwise only the other site's host. No IP is stored.
+Each entry holds `t` (ISO time), `installer`, `from`, `source`, `country`, `region`, `city`, `referrer`, `browser`, `os` and `device`. `referrer` is the page path when the click came from the site, otherwise only the other site's host. `source` is the visitor's first-touch source from the attribution cookie, or this request's own when `/download` is the first landing, or null, see [Attribution](#attribution). No IP is stored.
 
 The list keeps the newest 10,000 entries, `KEEP` in the route. `LPUSH` and `LTRIM` go in one `MULTI`/`EXEC` transaction, Upstash's `/multi-exec`, so the list never grows past the cap, even between the two commands. The privacy page states the cap, so change both together.
 
@@ -211,6 +225,6 @@ The demo notebooks live in `apps/desktop/src/dev/demo.ts`: `sampleNotebook()` an
 
 ## Privacy page
 
-The privacy page lists what the site counts through Vercel Web Analytics and what the download log records, what the app keeps on the user's Mac, what the account holds, what goes with a model request and where it goes, the services that handle any of it (Vercel, the model providers, Convex, Polar and Resend), and that the app sends no telemetry. Its model request section follows `site.zeroDataRetention`, and it ends with the support address. Update it in the same change if any of that stops being true, for example if you add a field to the download log, custom analytics events, a new service, or telemetry in the app, and move `site.privacyUpdated` to that day. Model requests go through Dalliance Cloud, see [cloud.md](cloud.md#zero-data-retention).
+The privacy page lists what the site counts through Vercel Web Analytics, the attribution cookie, and what the download log records, what the app keeps on the user's Mac, what the account holds, its `signupSource` included, what goes with a model request and where it goes, the services that handle any of it (Vercel, the model providers, Convex, Polar and Resend), and that the app sends no telemetry. Its model request section follows `site.zeroDataRetention`, and it ends with the support address. Update it in the same change if any of that stops being true, for example if you add a field to the download log, custom analytics events, a new service, or telemetry in the app, and move `site.privacyUpdated` to that day. Model requests go through Dalliance Cloud, see [cloud.md](cloud.md#zero-data-retention).
 
 The site doesn't link to the source or call the app open source: the repo is private.

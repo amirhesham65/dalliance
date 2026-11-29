@@ -15,7 +15,8 @@
     "./leaked": "./src/leaked.ts",
     "./normalize": "./src/normalize.ts",
     "./python": "./src/python.ts",
-    "./verify": "./src/verify.ts"
+    "./verify": "./src/verify.ts",
+    "./attribution": "./src/attribution.ts"
   },
   "dependencies": {
     "convex": "catalog:"

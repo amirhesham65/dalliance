@@ -2,7 +2,7 @@ import type { NextConfig } from 'next'
 import createMDX from '@next/mdx'
 
 const config: NextConfig = {
-  transpilePackages: ['@dalliance/brand'],
+  transpilePackages: ['@dalliance/brand', '@dalliance/shared'],
   poweredByHeader: false,
   images: { formats: ['image/avif', 'image/webp'] },
   // The new home page was previewed at /v2 before it replaced the old one; links to it land on the home page

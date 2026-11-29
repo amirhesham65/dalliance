@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./billing', async (importOriginal) => ({ ...(await importOriginal<typeof import('./billing')>()), polar: {} }))
 
-const { subscriptionChange, subscriptionSeen } = await import('./funnel')
+const { recordSignup, subscriptionChange, subscriptionSeen } = await import('./funnel')
 const { webhookUser } = await import('./billing')
 
 type Row = Record<string, unknown> & { _id: string }
@@ -62,5 +62,31 @@ describe('subscription webhooks in the funnel', () => {
     expect(webhookUser({ metadata: {}, customer: { metadata: { userId: 'bob' } } })).toBe('bob')
     expect(webhookUser({ metadata: {}, customer: { metadata: {}, externalId: 'cat' } })).toBe('cat')
     expect(webhookUser({ metadata: { userId: 7 } })).toBeNull()
+  })
+})
+
+describe('signupSource', () => {
+  type Args = { userId: string; source: string | null }
+  const record = (ctx: unknown, args: Args) => (recordSignup as unknown as { _handler: (ctx: unknown, args: Args) => Promise<void> })._handler(ctx, args)
+
+  it('is written once at creation, sanitized, and never overwritten', async () => {
+    const rows: Record<string, unknown>[] = []
+    const db = {
+      query: () => ({ withIndex: (_i: string, range: (q: { eq: (f: string, v: string) => unknown }) => unknown) => {
+        let id = ''
+        range({ eq: (_f, v) => (id = v) })
+        return { first: async () => rows.find((r) => r.userId === id) ?? null }
+      } }),
+      insert: async (_t: string, doc: Record<string, unknown>) => void rows.push(doc),
+    }
+    await record({ db }, { userId: 'ada', source: 'LI' })
+    await record({ db }, { userId: 'ada', source: 'rd' })
+    await record({ db }, { userId: 'bob', source: null })
+    await record({ db }, { userId: 'cat', source: '<<>>' })
+    expect(rows.map(({ userId, source }) => ({ userId, source }))).toEqual([
+      { userId: 'ada', source: 'li' },
+      { userId: 'bob', source: 'direct' },
+      { userId: 'cat', source: 'direct' },
+    ])
   })
 })

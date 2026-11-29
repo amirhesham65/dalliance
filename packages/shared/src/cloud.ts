@@ -17,6 +17,11 @@ export const REFUSAL_TYPE = 'dalliance_account'
 export const PROXY_HEADER = 'x-dalliance-proxy'
 /** Header the cloud site's proxy sets to the caller's IP, from Vercel. Rate limits count by it. */
 export const CLIENT_IP_HEADER = 'x-dalliance-client-ip'
+/**
+ * Header the cloud site's auth proxy sets, only on the request that opens a sign-in link, to the browser's
+ * attribution cookie. A new account records it as its `signupSource`. A caller's own value is always dropped.
+ */
+export const SIGNUP_SOURCE_HEADER = 'x-dalliance-signup-source'
 
 /**
  * The plans on sale, by key: Pro monthly and Pro annual. Each maps to a Polar product on the deployment. Checkout

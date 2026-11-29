@@ -21,8 +21,11 @@ const sections: { id: string; label: string; rows: { k: string; v: string }[] }[
     label: 'This website',
     rows: [
       { k: 'Page views.', v: 'Counted with Vercel Web Analytics: the page, the site that sent you, your country, browser, operating system and device type.' },
-      { k: 'Downloads.', v: 'Each download is logged with the time, the installer, the button or link it came from, the page it was on, your country, region and city, browser, operating system and device type. Not your IP address. Only the latest 10,000 downloads are kept.' },
-      { k: 'No cookies.', v: 'Nothing is stored on your device, and visits are not linked across days or other sites.' },
+      { k: 'Downloads.', v: 'Each download is logged with the time, the installer, the button or link it came from, the page it was on, where you first came from (see below), your country, region and city, browser, operating system and device type. Not your IP address. Only the latest 10,000 downloads are kept.' },
+      {
+        k: 'One cookie.',
+        v: 'When you first arrive from a link that says where it came from, such as a short code like "li" for LinkedIn, a campaign tag, or another site linking here, the site keeps that one word in a first-party cookie called dalliance_ref for 90 days. Later visits never change it, and a visit with no source sets nothing. Only dalliance.io and cloud.dalliance.io read it, to count which links bring visitors and sign-ups. No third party sees it, and it is not used to follow you across sites or link your visits.',
+      },
     ],
   },
   {
@@ -39,6 +42,7 @@ const sections: { id: string; label: string; rows: { k: string; v: string }[] }[
     label: 'Your account',
     rows: [
       { k: 'Who you are.', v: 'Your email address. You sign in with a link sent to it.' },
+      { k: 'Where you came from.', v: 'When your account is created, it keeps the value of that cookie if your browser had one, or "direct". It is set once and never changed, and the app never sends it.' },
       { k: 'Your plan.', v: 'Polar handles checkout, payment, invoices and sales tax as the merchant of record. Dalliance keeps your subscription and never sees your card.' },
       { k: 'Usage.', v: 'For each model call: when it ran, the model, and the credits it used. Never the prompt or the answer.' },
       {
@@ -92,7 +96,7 @@ export default function Privacy() {
   return (
     <Shell>
       <PageHeader eyebrow={<time dateTime={updated}>Updated {formatted}</time>} title="Privacy">
-        This site counts visits without cookies. The app keeps your work on your computer and sends nothing about how you use it.
+        This site counts visits without tracking you, and sets at most one first-party cookie, for where you came from. The app keeps your work on your computer and sends nothing about how you use it.
       </PageHeader>
       <div className={`${wrap} pb-20 sm:pb-36`}>
         {sections.map((s) => (

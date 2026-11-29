@@ -1,3 +1,4 @@
+import { ATTRIBUTION_COOKIE, landingSource, sanitizeSource } from '@dalliance/shared/attribution'
 import { Redis } from '@upstash/redis'
 import { after, type NextRequest, userAgent } from 'next/server'
 import { site } from '@/lib/site'
@@ -30,6 +31,8 @@ export function GET(request: NextRequest) {
       t: new Date().toISOString(),
       installer: chosen,
       from: request.nextUrl.searchParams.get('from'),
+      // Where the visitor first came from: the attribution cookie, or this request's own source when it's the first landing
+      source: attributionOf(request),
       // Vercel's geo headers; the city arrives URL-encoded. No IP is stored
       country: h.get('x-vercel-ip-country'),
       region: h.get('x-vercel-ip-country-region'),
@@ -51,6 +54,14 @@ export function GET(request: NextRequest) {
     )
   }
   return Response.redirect(site.downloads[chosen], 307)
+}
+
+/** The first-touch source, sanitized: the cookie the proxy set, or this request's own source. */
+function attributionOf(request: NextRequest) {
+  const stored = sanitizeSource(request.cookies.get(ATTRIBUTION_COOKIE)?.value)
+  if (stored) return stored
+  const params = request.nextUrl.searchParams
+  return landingSource({ ref: params.get('ref'), utmSource: params.get('utm_source'), referrer: request.headers.get('referer'), self: request.nextUrl.hostname })
 }
 
 /** The page's path when the click came from this site, otherwise only the other site's host, never a query */

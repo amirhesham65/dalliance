@@ -1,3 +1,4 @@
+import { DIRECT, sanitizeSource } from '@dalliance/shared/attribution'
 import { v } from 'convex/values'
 import { type MutationCtx, internalMutation } from './_generated/server'
 
@@ -5,6 +6,22 @@ import { type MutationCtx, internalMutation } from './_generated/server'
 // recorded by the checkout action, subscriptions by Polar's webhooks. The app sends no telemetry. See docs/admin.md
 
 const plan = v.union(v.literal('pro'), v.literal('pro_annual'))
+
+/**
+ * A new account's `signupSource`: where the browser that opened its first sign-in link first came from, or
+ * `direct`. Written once, at creation; a later call never overwrites it.
+ */
+export const recordSignup = internalMutation({
+  args: { userId: v.string(), source: v.union(v.string(), v.null()) },
+  handler: async (ctx, { userId, source }) => {
+    const seen = await ctx.db
+      .query('signups')
+      .withIndex('by_user', (q) => q.eq('userId', userId))
+      .first()
+    if (seen) return
+    await ctx.db.insert('signups', { userId, source: sanitizeSource(source) ?? DIRECT, at: Date.now() })
+  },
+})
 
 /** A user asked for a plan: a checkout opened, or a switch between monthly and annual. */
 export const checkoutStarted = internalMutation({

@@ -59,6 +59,16 @@ export default defineSchema({
     fromStarter: v.optional(v.boolean()),
     at: v.number(),
   }).index('by_at', ['at']),
+  /**
+   * Where each account came from, its `signupSource`: a short code like `li`, a referring host, or `direct`. Set
+   * once when the account is created through the cloud site's email sign-in, from the website's first-party
+   * attribution cookie; never overwritten, never taken from the app. An account without a row counts as `direct`.
+   */
+  signups: defineTable({
+    userId: v.string(),
+    source: v.string(),
+    at: v.number(),
+  }).index('by_user', ['userId']),
   /** The last plan seen per Polar subscription, so a webhook can tell a new subscriber and a plan change from a repeat. */
   subscriptionPlans: defineTable({
     subscriptionId: v.string(),
