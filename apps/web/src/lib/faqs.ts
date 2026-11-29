@@ -1,6 +1,8 @@
 import { site } from './site'
 
 const zdr = site.zeroDataRetention
+const p = site.pricing
+const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`)
 
 /** The home page's questions. Its FAQ section and its FAQPage structured data both read them, so what search engines
  * read is what visitors see */
@@ -35,7 +37,7 @@ export const faqs: [string, string][] = [
   ],
   [
     'What does it cost?',
-    'Pro is $19.99 a month and includes 1,000 credits every month. You can turn on a cost display that shows the credits each cell used. Cancel any time from the app.',
+    `Starter is free: ${p.starterCredits} one-time credits when you verify your email, with no credit card required. Pro is ${money(p.proMonthly)} a month, or ${money(p.proAnnual)} a year, which is two months free, and includes ${p.proCredits.toLocaleString('en-US')} credits every month and every model, Opus included. On Annual, unused credits roll over, up to ${p.rolloverCap.toLocaleString('en-US')}, and you get a single annual PDF invoice. Saved cells rerun free forever, even when credits run out. You can turn on a cost display that shows the credits each cell used. Cancel any time from the app. For a lab, ${p.labPack.seats}-seat Lab Packs start at ${money(p.labPack.perYear)} a year on a single invoice.`,
   ],
   ['Can I edit the code it writes?', 'Yes. Every cell has its code a click away. Edit it and your version stays. The assistant only rewrites a cell when you change the question or correct an assumption.'],
 ]

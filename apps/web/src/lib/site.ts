@@ -32,6 +32,18 @@ export const site = {
   privacyUpdated: '2026-11-29',
   // Where customers reach a person. Shown in the FAQ, the footer and the privacy page
   supportEmail: 'support@dalliance.io',
+  // The prices the Pricing section, the FAQ and the structured data all state, in US dollars. They must match the
+  // Polar products and the credits set on Convex (POLAR_PRO_CREDITS, POLAR_PRO_ANNUAL_CREDITS, STARTER_CREDITS,
+  // ROLLOVER_CAP_CREDITS). See docs/website.md and docs/billing.md
+  pricing: {
+    currency: 'USD',
+    starterCredits: 100,
+    proMonthly: 19.99,
+    proAnnual: 199,
+    proCredits: 1000,
+    rolloverCap: 2000,
+    labPack: { seats: 5, perYear: 799 },
+  },
   // The canvas behind every page, light and dark, for the browser chrome and the web app manifest
   canvas: { light: '#f9f9f9', dark: '#111111' },
   // Whether the pages claim that every model call runs with zero data retention. Off while dalliance-cloud sets

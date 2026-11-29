@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { Demo } from '@/components/demo/Demo'
 import { Showcase } from '@/components/home/Showcase'
-import { Articles, Careful, Closing, Faq, Pricing, Privacy, Prompts, Reproducible, Statement, TrustStrip, Versus } from '@/components/home/Sections'
+import { Articles, Careful, Closing, Faq, FreeStart, Pricing, Privacy, Prompts, Reproducible, Statement, TrustStrip, Versus } from '@/components/home/Sections'
 import { faqs } from '@/lib/faqs'
 import { BigMark, Footer, Nav, Platforms } from '@/components/site/ui'
 import { Download } from '@/components/site/Download'
@@ -43,14 +43,8 @@ const jsonLd = {
       operatingSystem: 'macOS, Windows',
       downloadUrl: `${site.url}/download`,
       screenshot: `${site.url}${heroShot.src}`,
-      // The Pro plan, as Pricing on this page states it
-      offers: {
-        '@type': 'Offer',
-        url: `${site.url}/#pricing`,
-        price: '19.99',
-        priceCurrency: 'USD',
-        priceSpecification: { '@type': 'UnitPriceSpecification', price: '19.99', priceCurrency: 'USD', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } },
-      },
+      // The plans, as Pricing on this page states them, from site.pricing
+      offers: offers(),
       featureList: [
         'Plain English questions, one notebook cell at a time',
         'Runs and checks its own code before answering',
@@ -70,6 +64,25 @@ const jsonLd = {
       mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
     },
   ],
+}
+
+/** Starter, Pro Monthly and Pro Annual as schema.org Offers. Pro's price is per month or per year (`MON`, `ANN`) */
+function offers() {
+  const { currency, starterCredits, proMonthly, proAnnual } = site.pricing
+  const url = `${site.url}/#pricing`
+  const recurring = (name: string, price: number, unitCode: 'MON' | 'ANN') => ({
+    '@type': 'Offer',
+    name,
+    url,
+    price: price.toFixed(2),
+    priceCurrency: currency,
+    priceSpecification: { '@type': 'UnitPriceSpecification', price: price.toFixed(2), priceCurrency: currency, referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode } },
+  })
+  return [
+    { '@type': 'Offer', name: 'Starter', description: `${starterCredits} one-time credits, no credit card required`, url, price: '0.00', priceCurrency: currency },
+    recurring('Pro Monthly', proMonthly, 'MON'),
+    recurring('Pro Annual', proAnnual, 'ANN'),
+  ]
 }
 
 export default async function Home() {
@@ -100,7 +113,8 @@ export default async function Home() {
             <div style={{ animationDelay: '740ms' }} className="site-fade mt-11">
               <Download from="hero" large />
             </div>
-            <div style={{ animationDelay: '740ms' }} className="site-fade mt-4">
+            <div style={{ animationDelay: '740ms' }} className="site-fade mt-4 flex flex-col items-center gap-2">
+              <FreeStart />
               <Platforms from="hero" />
             </div>
           </div>

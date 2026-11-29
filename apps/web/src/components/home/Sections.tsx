@@ -721,57 +721,147 @@ export function Versus() {
 
 /* ------------------------------------------------------------------ Pricing */
 
-/** One plan, said as a statement on the left with what it includes on the right, instead of a pricing card */
+const usd = (n: number) => (Number.isInteger(n) ? `$${n.toLocaleString('en-US')}` : `$${n.toFixed(2)}`)
+const { pricing } = site
+
+/** The line under the main download buttons, in the hero and the closing call */
+export function FreeStart({ className = '' }: { className?: string }) {
+  return <p className={`text-[13px] text-(--s-muted) ${className}`}>Includes {pricing.starterCredits} free starter credits. No credit card required. Saved notebooks rerun free forever.</p>
+}
+
+/**
+ * Starter and Pro side by side, with a Monthly / Annual switch over Pro's price. The switch is two radio buttons and
+ * CSS (`:has()`), so it works without JavaScript and the page stays static; the server renders Annual checked.
+ */
 export function Pricing() {
+  const card = 'flex flex-col rounded-[24px] bg-(--s-card) p-7 shadow-(--s-card-shadow) sm:p-9'
+  const option =
+    'flex cursor-pointer items-center rounded-full px-4 py-1.5 text-[14px] text-(--s-muted) transition-colors has-checked:bg-(--s-card) has-checked:text-(--s-ink) has-checked:shadow-(--s-card-shadow) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--s-ink) motion-reduce:transition-none'
+  // Shown only for one billing choice, by which radio is checked
+  const annualOnly = 'group-has-[#billing-monthly:checked]/pricing:hidden'
+  const monthlyOnly = 'hidden group-has-[#billing-monthly:checked]/pricing:inline'
   return (
-    <section id="pricing" aria-labelledby="pricing-h" className={`${band} scroll-mt-16`}>
-      <div className={`${wrap} grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-20`}>
-        <div>
-          <p className={eyebrow}>Pricing</p>
-          <h2 id="pricing-h" className={`${h1} mt-5`}>
-            $19.99 a month.
-            <br />
-            <span className="text-(--s-muted)">Everything included.</span>
-          </h2>
-          <p className="mt-6 max-w-[42ch] text-[17px] leading-[1.5] text-(--s-muted)">Download the app, sign in with your email and subscribe when you&apos;re ready.</p>
-          <div className="mt-9">
-            <Download from="pricing" large />
+    <section id="pricing" aria-labelledby="pricing-h" className={`${band} group/pricing scroll-mt-16`}>
+      <div className={wrap}>
+        <div className="flex flex-col items-start gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className={eyebrow}>Pricing</p>
+            <h2 id="pricing-h" className={`${h1} mt-5`}>
+              Start free.
+              <br />
+              <span className="text-(--s-muted)">Go Pro for your thesis.</span>
+            </h2>
           </div>
-          <p className="mt-5 text-[13px] text-(--s-muted)">Prices in US dollars. Saved cells always rerun, even when a month&apos;s credits run out.</p>
+          <fieldset className="flex flex-col items-start gap-2">
+            <legend className="sr-only">Billing</legend>
+            <div className="flex rounded-full bg-(--s-tile) p-1">
+              <label className={option}>
+                <input type="radio" name="billing" id="billing-monthly" value="monthly" className="sr-only" />
+                Monthly
+              </label>
+              <label className={option}>
+                <input type="radio" name="billing" id="billing-annual" value="annual" className="sr-only" defaultChecked />
+                Annual
+              </label>
+            </div>
+            <p className="pl-2 text-[13px] font-semibold text-(--s-ink)">Save 17% · 2 months free</p>
+          </fieldset>
         </div>
 
-        <ul className="self-center border-b border-(--s-line)">
-          <PriceRow detail="All included. No account to set up with each company.">
-            <span className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="mt-12 grid gap-4 md:grid-cols-2">
+          <article aria-labelledby="plan-starter" className={card}>
+            <h3 id="plan-starter" className="text-[19px] font-semibold text-(--s-ink)">
+              Starter
+            </h3>
+            <p className={`${serif} mt-4 text-[48px] leading-none tracking-[-0.03em] text-(--s-ink)`}>$0</p>
+            <p className="mt-3 text-[16px] text-(--s-muted)">Test Dalliance on your own dataset</p>
+            <PlanList
+              items={[
+                `${pricing.starterCredits} one-time credits on verified email`,
+                'No credit card required',
+                'Local Python',
+                'Clickable assumptions',
+                'Verify',
+                'Standard .ipynb files',
+                'Saved cells rerun free forever',
+              ]}
+            />
+            <div className="mt-auto pt-9">
+              <Download from="pricing-starter" large />
+            </div>
+          </article>
+
+          <article aria-labelledby="plan-pro" className={card}>
+            <h3 id="plan-pro" className="text-[19px] font-semibold text-(--s-ink)">
+              Pro
+            </h3>
+            <p className={`${serif} mt-4 text-[48px] leading-none tracking-[-0.03em] text-(--s-ink)`}>
+              <span className={annualOnly}>
+                {usd(pricing.proAnnual)}
+                <span className="text-[20px] text-(--s-muted)">/yr</span>
+              </span>
+              <span className={monthlyOnly}>
+                {usd(pricing.proMonthly)}
+                <span className="text-[20px] text-(--s-muted)">/mo</span>
+              </span>
+            </p>
+            <p className="mt-3 text-[16px] text-(--s-muted)">For thesis, lab, and paper work</p>
+            <PlanList
+              items={[
+                `${pricing.proCredits.toLocaleString('en-US')} credits every month`,
+                `Unused credits roll over up to ${pricing.rolloverCap.toLocaleString('en-US')} on Annual`,
+                'All 18+ models including Opus',
+                'Single annual PDF invoice for grant and university purchasing card reimbursement',
+              ]}
+            />
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-[14px] text-(--s-soft)">
               <span className="flex items-center gap-2">
-                <ClaudeLogo className="size-5" />
+                <ClaudeLogo className="size-4" />
                 Claude
               </span>
               <span className="flex items-center gap-2">
-                <GeminiLogo className="size-5" />
+                <GeminiLogo className="size-4" />
                 Gemini
               </span>
               <span className="flex items-center gap-2">
-                <OpenAILogo className="size-5" />
+                <OpenAILogo className="size-4" />
                 GPT
               </span>
               <MoreMakersChip />
-            </span>
-          </PriceRow>
-          <PriceRow detail="Turn on costs to see what each cell used.">1,000 credits every month</PriceRow>
-          <PriceRow detail="From the app, whenever you like.">Cancel any time</PriceRow>
-        </ul>
+            </div>
+            <div className="mt-auto pt-9">
+              <Download from="pricing-pro" large />
+            </div>
+          </article>
+        </div>
+
+        <p className="mt-6 text-[13px] text-(--s-muted)">Prices in US dollars. Saved cells always rerun, even when a month&apos;s credits run out.</p>
+        <p className="mt-8 rounded-2xl bg-(--s-tile) px-6 py-4 text-[15px] text-(--s-soft)">
+          Buying for a lab or need a DPA?{' '}
+          <a
+            href={`mailto:${site.supportEmail}?subject=Lab%20Pack%20Invoice`}
+            className="font-semibold text-(--s-ink) underline decoration-(--s-faint) underline-offset-4 transition-colors hover:decoration-(--s-ink)"
+          >
+            {pricing.labPack.seats}-seat Lab Packs start at {usd(pricing.labPack.perYear)}/year with a single grant invoice
+          </a>
+        </p>
       </div>
     </section>
   )
 }
 
-function PriceRow({ detail, children }: { detail: ReactNode; children: ReactNode }) {
+function PlanList({ items }: { items: string[] }) {
   return (
-    <li className="border-t border-(--s-line) py-7">
-      <div className="text-[19px] font-semibold tracking-[-0.01em] text-(--s-ink)">{children}</div>
-      <p className="mt-1.5 text-[15px] leading-[1.5] text-(--s-muted)">{detail}</p>
-    </li>
+    <ul className="mt-7 space-y-3 border-t border-(--s-line) pt-7 text-[15px] leading-[1.45] text-(--s-soft)">
+      {items.map((item) => (
+        <li key={item} className="flex gap-3">
+          <svg aria-hidden viewBox="0 0 16 16" className="mt-[3px] size-4 shrink-0 text-(--s-ink)" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3.5 8.5l3 3 6-7" />
+          </svg>
+          {item}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -891,7 +981,8 @@ export function Closing() {
           <div className="mt-8">
             <Download from="end" large />
           </div>
-          <Platforms from="end" className="mt-4" />
+          <FreeStart className="mt-4" />
+          <Platforms from="end" className="mt-2" />
         </div>
       </div>
     </section>
