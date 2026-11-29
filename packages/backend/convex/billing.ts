@@ -6,7 +6,7 @@ import { components } from './_generated/api'
 import type { DataModel } from './_generated/dataModel'
 import { action, internalAction, query } from './_generated/server'
 import { authComponent } from './auth'
-import { periodUsage, planCredits } from './usage'
+import { planCredits, planStatus } from './usage'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
 
@@ -67,24 +67,30 @@ export const plans = query({
   },
 })
 
-/** The signed-in user's plan. Null when signed out, `subscription: null` when they have none. */
+/**
+ * The signed-in user's plan: what model calls run on, the subscription if there is one, the effective plan's
+ * credits, and the Starter credits. Null when signed out, `subscription: null` without one.
+ */
 export const status = query({
   args: {},
   handler: async (ctx): Promise<BillingStatus | null> => {
     const user = await authComponent.safeGetAuthUser(ctx)
     if (!user) return null
-    const sub = await polar.getCurrentSubscription(ctx, { userId: user._id })
-    if (!sub) return { subscription: null, usage: null }
+    const { sub, plan, usage, starter } = await planStatus(ctx, user)
     return {
-      usage: await periodUsage(ctx, user._id),
-      subscription: {
-        key: sub.productKey ?? null,
-        name: sub.product.name,
-        status: sub.status,
-        price: priceLabel(sub.amount, sub.currency, sub.recurringInterval),
-        currentPeriodEnd: sub.currentPeriodEnd,
-        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-      },
+      plan,
+      usage,
+      starter,
+      subscription: sub
+        ? {
+            key: sub.productKey ?? null,
+            name: sub.product.name,
+            status: sub.status,
+            price: priceLabel(sub.amount, sub.currency, sub.recurringInterval),
+            currentPeriodEnd: sub.currentPeriodEnd,
+            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+          }
+        : null,
     }
   },
 })

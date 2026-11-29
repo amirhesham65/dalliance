@@ -18,8 +18,17 @@ export const PROXY_HEADER = 'x-dalliance-proxy'
 /** Header the cloud site's proxy sets to the caller's IP, from Vercel. Rate limits count by it. */
 export const CLIENT_IP_HEADER = 'x-dalliance-client-ip'
 
-/** The plans on sale, by key. Each maps to a Polar product on the deployment. */
+/** The plans on sale, by key. Each maps to a Polar product on the deployment. Checkout only takes these. */
 export type PlanKey = 'pro'
+
+/**
+ * The plan a user's model calls run on: `pro` with an active or trialing subscription, otherwise `starter`, the
+ * one-time free credits. Not something to buy, so it stays apart from PlanKey.
+ */
+export type EffectivePlan = 'starter' | 'pro'
+
+/** The app's default model, a gateway id. Starter always allows it, whatever the price list says. */
+export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5.5'
 
 /** A plan on offer, from `billing:plans`. */
 export interface PlanOption {
@@ -51,10 +60,33 @@ export interface PlanUsage {
   planCredits: number | null
 }
 
+/**
+ * Where an account's one-time Starter credits stand. `granted`: issued, on the first model call. `available`: not
+ * issued yet, and nothing known so far rules the account out; the first model call claims them. `unavailable`:
+ * this account can't get them.
+ */
+export interface StarterView {
+  state: 'granted' | 'available' | 'unavailable'
+  /** The credits granted, or that a grant would hold. 0 when unavailable. */
+  credits: number
+  spentCredits: number
+}
+
 /** `billing:status`: null when signed out, `subscription: null` without a plan. */
 export interface BillingStatus {
+  /** What model calls run on now. */
+  plan: EffectivePlan
   subscription: SubscriptionView | null
+  /** The effective plan's credits: this period's on Pro, the Starter grant's on Starter. Null when there are none. */
   usage: PlanUsage | null
+  starter: StarterView
+}
+
+/** `GET /api/ai/access` on the cloud site: the caller's effective plan, and the offered models it can't run. */
+export interface ModelAccess {
+  plan: EffectivePlan
+  /** Ids of models in the model list that need Pro. Empty on Pro. */
+  locked: string[]
 }
 
 /** One model call's cost in credits, from `usage:credits`. */

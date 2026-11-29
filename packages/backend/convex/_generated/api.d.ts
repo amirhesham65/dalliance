@@ -11,7 +11,9 @@
 import type * as auth from "../auth.js";
 import type * as billing from "../billing.js";
 import type * as crons from "../crons.js";
+import type * as disposableDomains from "../disposableDomains.js";
 import type * as emails from "../emails.js";
+import type * as grants from "../grants.js";
 import type * as http from "../http.js";
 import type * as metrics from "../metrics.js";
 import type * as usage from "../usage.js";
@@ -26,7 +28,9 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   billing: typeof billing;
   crons: typeof crons;
+  disposableDomains: typeof disposableDomains;
   emails: typeof emails;
+  grants: typeof grants;
   http: typeof http;
   metrics: typeof metrics;
   usage: typeof usage;
