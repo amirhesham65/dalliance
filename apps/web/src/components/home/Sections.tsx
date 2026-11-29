@@ -858,27 +858,40 @@ export function Articles({ posts }: { posts: Post[] }) {
 /* ------------------------------------------------------------------ Closing */
 
 /** The mark drawn in dots and crosses: each of its squares becomes a small cluster on the dotted ground */
+/**
+ * As the closing block scrolls in, each square's cluster lands along the same diagonal the hero's mark builds on, then
+ * its crosses (questions) turn into dots (proof): every cross has a hidden dot at its place that grows in as it goes.
+ * `--d` is the square's step along the diagonal. Still, with the crosses, without scroll timelines or with reduced
+ * motion. See .site-cluster, .site-cross and .site-settle in globals.css
+ */
 function DotMark({ className = '', scale = 4 }: { className?: string; scale?: number }) {
-  const cells: [number, number, boolean][] = []
-  for (const [x, y] of MARK_SQUARES) {
-    for (let i = 0; i < scale; i++) for (let j = 0; j < scale; j++) cells.push([x * scale + i, y * scale + j, (i + j + x + y) % 3 === 0])
-  }
   return (
     <svg viewBox={`-1 -1 ${6 * scale + 1} ${7 * scale + 1}`} className={`block ${className}`} aria-hidden>
-      {cells.map(([x, y, cross]) =>
-        cross ? (
-          <path key={`${x}-${y}`} d={`M${x - 0.22} ${y}H${x + 0.22}M${x} ${y - 0.22}V${y + 0.22}`} className="stroke-(--s-muted)" strokeWidth="0.09" />
-        ) : (
-          <circle key={`${x}-${y}`} cx={x} cy={y} r="0.13" className="fill-(--s-ink)" />
-        ),
-      )}
+      {MARK_SQUARES.map(([sx, sy]) => (
+        <g key={`${sx}-${sy}`} className="site-cluster" style={{ '--d': sx + sy } as CSSProperties}>
+          {Array.from({ length: scale * scale }, (_, n) => {
+            const i = n % scale
+            const j = Math.floor(n / scale)
+            const x = sx * scale + i
+            const y = sy * scale + j
+            return (i + j + sx + sy) % 3 === 0 ? (
+              <g key={n}>
+                <path d={`M${x - 0.22} ${y}H${x + 0.22}M${x} ${y - 0.22}V${y + 0.22}`} className="site-cross stroke-(--s-muted)" strokeWidth="0.09" />
+                <circle cx={x} cy={y} r="0.13" className="site-settle fill-(--s-ink)" />
+              </g>
+            ) : (
+              <circle key={n} cx={x} cy={y} r="0.13" className="fill-(--s-ink)" />
+            )
+          })}
+        </g>
+      ))}
     </svg>
   )
 }
 
 export function Closing() {
   return (
-    <section aria-labelledby="closing" className="p-4 sm:p-8">
+    <section aria-labelledby="closing" className="site-closing p-4 sm:p-8">
       <div className="site-dots relative overflow-hidden rounded-[30px] bg-(--s-tile)">
         <DotMark className="absolute bottom-0 left-[3%] h-[62%] max-lg:opacity-40 max-sm:hidden" scale={4} />
         <DotMark className="absolute right-[18%] bottom-0 h-[24%] max-sm:hidden" scale={2} />
