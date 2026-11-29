@@ -1,3 +1,11 @@
+**What's new in 0.8.0**
+
+- **Free Starter credits.** A new account gets 100 credits to try Dalliance, with no card needed. Settings > Plan shows what's left and offers Pro when they run low.
+- **Pro Annual.** Pro is $19.99 a month or $199 a year. On Annual, credits reset each month and unused ones roll over, up to 2,000.
+- **Lab Pack seats.** A seat your lab arranges shows in Settings > Plan with this month's credits, when they reset and when the seat ends.
+- **Models by plan.** Starter runs the default model and the ones priced like it or below. Pro unlocks the rest, Opus included; locked models show a lock in the model picker.
+- Saved cells and Verify still rerun locally, with no credits and no sign-in.
+
 For Macs with Apple Silicon or Intel, and Windows PCs with x64 or Arm processors.
 
 **Installing on a Mac**
