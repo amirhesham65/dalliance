@@ -810,7 +810,7 @@ export function Pricing() {
               items={[
                 `${pricing.proCredits.toLocaleString('en-US')} credits every month`,
                 `Unused credits roll over up to ${pricing.rolloverCap.toLocaleString('en-US')} on Annual`,
-                'All 18+ models including Opus',
+                'All models from 18+ providers, including Opus',
                 'Single annual PDF invoice for grant and university purchasing card reimbursement',
               ]}
             />
