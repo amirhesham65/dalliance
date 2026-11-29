@@ -120,14 +120,27 @@ const KEPT = 'Dalliance keeps every answer next to the code that produced it.'
  * then the first drifts up and fades, the way a chat scrolls away. Research things float around it at three depths.
  * Without scroll timelines or with reduced motion it's a still sentence, the first half muted. See .v2-ink, .v2-away
  *
+ * Two motions for the cards, picked by data-motion: `parallax` drifts each one past at its depth, `converge` starts
+ * them pushed out towards the edges and draws them in towards the sentence as the section reaches the middle. Each
+ * card's push and pull points away from or towards the sentence, scaled by depth. DevMotionSwitch flips it in dev.
+ *
  * The section clips with overflow-clip, never overflow-hidden: hidden makes it a scroll container, and view()
  * timelines then follow that container, which never scrolls, so nothing would move.
  */
 export function Statement() {
   return (
-    <section aria-label="What Dalliance is for" className="relative flex min-h-[720px] items-center overflow-clip py-40 sm:min-h-[960px] sm:py-56">
+    <section
+      aria-label="What Dalliance is for"
+      data-statement
+      data-motion="parallax"
+      className="v2-statement relative flex min-h-[720px] items-center overflow-clip py-40 sm:min-h-[960px] sm:py-56"
+    >
       {floats.map((f, i) => {
         const d = DEPTH[f.depth]
+        // From the card's corner to roughly the sentence's centre, in percent of the section
+        const vx = parseFloat(f.x) - 44
+        const vy = parseFloat(f.y) - 44
+        const k = f.depth / 3
         return (
           <div
             key={i}
@@ -137,7 +150,21 @@ export function Statement() {
           >
             <div
               className="v2-float origin-center"
-              style={{ scale: d.scale, opacity: d.opacity, rotate: `${f.r0}deg`, '--v-dy': `${d.dy}px`, '--v-r0': `${f.r0}deg`, '--v-r1': `${f.r1}deg` } as CSSProperties}
+              style={
+                {
+                  scale: d.scale,
+                  opacity: d.opacity,
+                  rotate: `${f.r0}deg`,
+                  '--v-dy': `${d.dy}px`,
+                  '--v-r0': `${f.r0}deg`,
+                  '--v-r1': `${f.r1}deg`,
+                  // converge: start this far out, end this far in
+                  '--v-ox': `${Math.round(vx * 9 * k)}px`,
+                  '--v-oy': `${Math.round(vy * 7 * k)}px`,
+                  '--v-ix': `${Math.round(-vx * 2.2 * k)}px`,
+                  '--v-iy': `${Math.round(-vy * 2 * k)}px`,
+                } as CSSProperties
+              }
             >
               {f.node}
             </div>
