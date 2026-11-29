@@ -1,14 +1,18 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter, JetBrains_Mono, Source_Serif_4 } from 'next/font/google'
+import { Inter, JetBrains_Mono, Manrope, Source_Serif_4 } from 'next/font/google'
+import { GeistSerif } from 'geist/font/serif/variable'
 import { Analytics } from '@vercel/analytics/next'
 import { feedAlternate } from '@/lib/blog'
 import { site } from '@/lib/site'
 import './globals.css'
 
-// The app's three voices: Inter for the interface, Source Serif for the wordmark and answers, JetBrains Mono for code
+// The site's voice: Manrope for text, Geist Serif (its one file, from the geist package) for headings
+const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' })
+// The app's voices, for the mockups and code: Inter for its interface, Source Serif for its answers, JetBrains Mono
+// for code. Mono shows only in code, never in the first screen, so it doesn't preload
 const sans = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-source-serif', display: 'swap' })
-const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono', display: 'swap' })
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono', display: 'swap', preload: false })
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -39,16 +43,16 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: site.paper.light },
-    { media: '(prefers-color-scheme: dark)', color: site.paper.dark },
+    { media: '(prefers-color-scheme: light)', color: site.canvas.light },
+    { media: '(prefers-color-scheme: dark)', color: site.canvas.dark },
   ],
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
-      <body>
-        <a className="absolute -top-12 left-3 z-10 rounded-lg bg-brand px-3 py-1.5 text-on-brand no-underline focus:top-3" href="#main">
+    <html lang="en" className={`${manrope.variable} ${GeistSerif.variable} ${sans.variable} ${serif.variable} ${mono.variable}`}>
+      <body className="antialiased">
+        <a className="absolute -top-12 left-3 z-40 rounded-full bg-(--s-btn) px-4 py-2 text-[14px] font-semibold text-(--s-btn-fg) focus:top-3" href="#main">
           Skip to content
         </a>
         {children}

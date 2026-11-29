@@ -5,30 +5,39 @@ export const site = {
   ...brand,
   // `||`, not `??`: a variable set but left blank, as Vercel allows, counts as unset
   url: (process.env.NEXT_PUBLIC_SITE_URL?.trim() || 'https://dalliance.io').replace(/\/$/, ''),
-  title: 'Dalliance · The Open-source Coding Agent for Researchers',
-  headline: 'The Open-source Coding Agent for Researchers',
-  tagline: 'Like a Jupyter notebook, but you write each cell in plain language. Dalliance writes the Python, runs it and keeps the code that works.',
+  // The search result: the brand, then what it is and who it's for, inside 60 characters
+  title: 'Dalliance · Reproducible AI data analysis for researchers',
+  // The home page's headline and the line under it, also on the social card
+  headline: 'You do the analysis. Dalliance writes the code.',
+  tagline: 'Ask questions about your data in plain English. Every result runs on your Mac and comes with the steps to reproduce it.',
+  // The search snippet, inside 160 characters
   description:
-    'Dalliance is an open-source coding agent for researchers. It works like a Jupyter notebook, but you write each cell in plain language and it writes, runs and checks the Python.',
+    'Ask questions about your data in plain English. Dalliance writes and runs the Python on your Mac, checks it, and keeps every step so results can be reproduced.',
   keywords: [
-    'coding agent for researchers',
-    'research notebook',
-    'AI notebook',
-    'plain language notebook',
-    'Jupyter alternative',
-    'natural language to Python',
     'AI data analysis',
-    'Python notebook agent',
+    'reproducible research',
+    'data analysis for researchers',
+    'no-code data analysis',
+    'plain English data analysis',
+    'AI notebook',
+    'Jupyter alternative',
+    'life science data analysis',
+    'biostatistics',
+    'survival analysis',
+    'Mac data analysis app',
     'ipynb',
-    'pandas',
-    'Mac notebook app',
-    'macOS data analysis',
   ],
-  status: 'Early preview',
-  sourceUrl: 'https://github.com/amirhesham65/dalliance',
+  // When the home page's and the privacy page's own copy last changed, for the sitemap. The privacy page shows its date
+  homeUpdated: '2026-11-28',
+  privacyUpdated: '2026-11-28',
+  // Where customers reach a person. Shown in the FAQ, the footer and the privacy page
+  supportEmail: 'support@dalliance.io',
+  // The canvas behind every page, light and dark, for the browser chrome and the web app manifest
+  canvas: { light: '#f9f9f9', dark: '#111111' },
+  // Whether the pages claim that every model call runs with zero data retention. Off while dalliance-cloud sets
+  // ZERO_DATA_RETENTION=off on the Hobby team. Turn it on only once every call carries the flag: move the team to Pro,
+  // remove that variable, check a call. See docs/deploying.md and docs/website.md
+  zeroDataRetention: false as boolean,
   // The latest release in the public releases repo, which the release workflow publishes to. See docs/releasing.md
   downloadUrl: 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance.dmg',
 } as const
-
-/** Installs the latest release from Terminal with public/install.sh. See docs/releasing.md */
-export const installCommand = `curl -fsSL ${site.url}/install.sh | sh`

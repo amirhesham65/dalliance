@@ -76,7 +76,7 @@ function readDay(value: unknown): string | null {
 }
 
 /** What the blog is, for the index page and the feed */
-export const blogDescription = `Notes on ${site.name}: what changed in each release, how it works, and why.`
+export const blogDescription = `Notes from ${site.name} on reproducible research and AI data analysis: how the app works, why it works that way, and what changed in each release.`
 
 /**
  * The feed, for `alternates.types` so readers and crawlers find it from any page. Metadata merges shallowly,

@@ -1,6 +1,6 @@
 # The website
 
-`apps/web` is dalliance.io: a landing page, a blog, a privacy page, GitHub buttons in the header and download sections, a source-repository link in the footer, a 404, and a route that logs each download and redirects to the latest installer. It uses Next.js 16 with the App Router and Tailwind v4, and has no client data fetching. Blog posts are MDX files, see [Blog](#blog). Its palette, theme and shared class strings come from `@dalliance/brand`. See [Design](#design).
+`apps/web` is dalliance.io: a home page, a blog, a privacy page, a 404, and a route that logs each download and redirects to the latest installer. It uses Next.js 16 with the App Router and Tailwind v4, and has no client data fetching. Blog posts are MDX files, see [Blog](#blog). It's written for researchers who don't code, life scientists first. See [Design](#design) and [Home page](#home-page).
 
 ```bash
 pnpm --filter @dalliance/web dev     # http://localhost:3100
@@ -12,40 +12,43 @@ pnpm --filter @dalliance/web start   # serve the build on 3100
 
 ```
 src/app/
-  page.tsx               the home page: masthead with the live demo, reel, bands, the newest posts
+  page.tsx               the home page: hero, live demo, sections, structured data
   blog/page.tsx          the blog's index
   blog/opengraph-image.tsx, blog/twitter-image.tsx   the index's social card
   blog/[slug]/           a post: page.tsx, and its social cards in opengraph-image.tsx and twitter-image.tsx
   blog/rss.xml/route.ts  the feed
-  privacy/page.tsx       the privacy page
+  privacy/               the privacy page, and its social cards
   download/route.ts      logs the download, then redirects to the installer
   not-found.tsx          404
-  layout.tsx             fonts, metadata, viewport colours
-  globals.css            imports @dalliance/brand/theme.css, plus the live demo's palette and animations
-public/
-  install.sh             the Terminal installer, served at /install.sh. See releasing.md
+  layout.tsx             fonts, metadata, viewport colours, the skip link
+  globals.css            the site's palette and base styles, the live demo's palette, and every animation
   sitemap.ts, robots.ts, manifest.ts
   icon.svg, apple-icon.tsx, favicon.ico
   opengraph-image.tsx, twitter-image.tsx   both render socialCard()
+public/
+  install.sh             the Terminal installer, served at /install.sh. See releasing.md
+  makers/                colour marks of model makers, for the home page
 src/content/blog/        the posts, one .mdx file each, with a folder per post for its images
 src/mdx-components.tsx   how Markdown renders in a post
 src/components/
-  Chrome.tsx             SiteHeader, Band, Act (the download button), SiteFooter
-  CodeBlock.tsx, Figure.tsx, CoverImage.tsx   a post's code blocks, screenshots and cover
-  LatestPosts.tsx        the From the blog band on the home page
+  site/ui.tsx            what every page shares: Nav, Footer, Shell, PageHeader, Download, BigMark, and the type and layout class strings
+  site/ModelLogos.tsx    the Claude, Gemini, OpenAI and other makers' marks
+  home/Sections.tsx      the home page's sections, from the trust strip to the closing call
+  home/Showcase.tsx      How it works: the feature carousel
   demo/                  the live demo in the hero: Demo.tsx, its charts, its Python highlighting, and data.json
-  AppsFeature.tsx        interactive Apps preview with a dotted build reveal
-  Reel.tsx               the scrolling screenshot strip with its ledger
-  StickyBar.tsx          the top bar that sticks once it reaches the top
-  Wordmark.tsx           the mark and the name, from @dalliance/brand
+  CodeBlock.tsx, Figure.tsx, CoverImage.tsx   a post's code blocks, screenshots and cover
 src/lib/
-  site.ts                copy, the site URL and the download URL, over brand.ts. Change copy here first
+  site.ts                copy, the site URL, dates, the support address, the canvas colours and the download URL. Change copy here first
+  faqs.ts                the home page's questions, for its FAQ and its FAQPage structured data
   blog.ts                lists and loads posts, and checks their frontmatter
-  card.tsx               the 1200 by 630 social card, also drawn for the blog and each post
+  card.tsx               the 1200 by 630 social card, also drawn for the blog, each post and the privacy page
   seo.ts                 the publisher and the script tag for structured data
-src/assets/shots/        light and dark captures of the app
+src/assets/fonts/        Geist Serif Regular as a TTF, for the social card
+src/assets/shots/        two app captures, see Screenshots
 scripts/demo-data.py     computes demo/data.json
 ```
+
+`/v2`, where the home page was previewed before it replaced the old one, redirects permanently to `/`, set in `next.config.ts`.
 
 ## Configuration
 
@@ -56,9 +59,9 @@ scripts/demo-data.py     computes demo/data.json
 
 `NEXT_PUBLIC_SITE_URL` is read at build time. `turbo.json` lists it in the build task's `env`, so changing it busts the cache. The Redis pair is only read when `/download` runs, so it stays out of `turbo.json`. `site.ts` and the route read them with `||` rather than `??`, because Vercel lets a variable be set but empty.
 
-Every download button links to `/download`, with `?from=` naming the button: `bar` for the top bar, `hero` and `end` for the two on the home page, `blog` for the one under each post, and `demo` for the link the live demo shows when a visitor types a prompt it can't run. Two come from outside the site: `update` from the app's update banner, and `install` from the installer script.
+Every download button links to `/download`, with `?from=` naming the button: `bar` in the top bar, `hero`, `pricing` and `end` on the home page, `footer` in the footer, `blog` at the end of each post, and `demo` for the link the live demo shows when a visitor types a prompt it can't run. Two come from outside the site: `update` from the app's update banner, and `install` from the installer script.
 
-Under each download button, `InstallCommand` shows the Terminal command, `installCommand` in `site.ts`, with a button that copies it. Where the browser won't allow copying, the button selects the command instead. The command runs `public/install.sh`, see [releasing.md](releasing.md#the-terminal-installer). `download/route.ts` answers it with a temporary redirect to `downloadUrl` in `site.ts`, `Dalliance.dmg` on the latest release of the public `amirhesham65/dalliance-releases`, so the URL always serves the newest version. See [releasing.md](releasing.md). The redirect is temporary, not permanent, so moving the installer only means changing `downloadUrl`. `robots.ts` disallows `/download`. The config also sets `nosniff`, `DENY` framing, a strict referrer policy and a permissions policy on every route.
+`download/route.ts` answers with a temporary redirect to `downloadUrl` in `site.ts`, `Dalliance.dmg` on the latest release of the public `amirhesham65/dalliance-releases`, so the URL always serves the newest version. See [releasing.md](releasing.md). The redirect is temporary, not permanent, so moving the installer only means changing `downloadUrl`. `robots.ts` disallows `/download`. The site doesn't show the Terminal install command; see [releasing.md](releasing.md#the-terminal-installer) for what that means until releases are notarized. The config also sets `nosniff`, `DENY` framing, a strict referrer policy and a permissions policy on every route.
 
 ## Analytics
 
@@ -88,39 +91,55 @@ The log only sees clicks that go through the site. Anyone with the releases repo
 
 ## Design
 
-The site shares its palette and type with the app, so the page and the screenshots match. The website takes its brand from `packages/brand`, `@dalliance/brand`:
+Every page shares one look: a flat grey canvas, Manrope for text, Geist Serif for headings and the wordmark, big headings, black pill buttons, rounded grey tiles and hairline rows. Its tokens (`--s-canvas`, `--s-tile`, `--s-card`, `--s-ink`, `--s-muted`, `--s-line`, the button colours and the shadows) are on `:root` in `globals.css`, with a dark set under `prefers-color-scheme`, and the base layer there sets the body's canvas, colour and font. Classes read them as `bg-(--s-tile)` and the like, so a page flips with the system theme without `dark:` on every class.
+
+`components/site/ui.tsx` holds what every page shares: `Nav` (sticky, with links into the home page's sections written as `/#how` and so on, so they work from any page), `Footer`, `Shell` (nav, `<main id="main">` for the skip link, footer), `PageHeader` for an inner page's opening, `Download`, `BigMark`, and the class strings `serif`, `h1`, `h2`, `wrap`, `band`, `eyebrow` and `pill`. The home page lays out its own hero; the blog, a post, the privacy page and the 404 use `Shell`.
+
+`layout.tsx` loads five fonts with `next/font`. Manrope and Geist Serif are the site's. Geist Serif comes from the `geist` package, imported from `geist/font/serif/variable` so only the one file preloads; it has a single weight, so text set in it stays at 400 rather than a synthesised bold. Inter, Source Serif and JetBrains Mono are the app's, for the mockups and code; JetBrains Mono doesn't preload, since no code shows in the first screen.
+
+### The brand package
+
+`packages/brand`, `@dalliance/brand`, is the brand both websites start from:
 
 | File | Holds |
 | --- | --- |
-| `theme.css` | The palette, the Tailwind `@theme`, base styles and hatching. Each site's `globals.css` imports it first |
-| `ui.ts` | Class strings for the shared grammar: `sheet`, `gutter`, `label`, the buttons, `headline`, `wordmark` and the rest |
-| `brand.ts` | The name, the author, the website's URL and the paper colours for the browser chrome |
+| `theme.css` | Tailwind, the `@theme`, the paper, ink and hairline palette copied from `apps/desktop/src/index.css`, base styles and hatching. Each site's `globals.css` imports it first |
+| `ui.ts` | Class strings for the cloud site's ruled-sheet grammar (`sheet`, `gutter`, `label`, the buttons, `headline`, `wordmark`), and `focusRing` |
+| `brand.ts` | The name, the author, the website's URL and the paper colours |
 | `mark.ts`, `Mark.tsx` | The mark's squares, and the component that draws it |
 
-The package has no build step. The Next app lists it in `transpilePackages`, and `theme.css` has `@source "."` so Tailwind scans `ui.ts` for classes. Check both light and dark website themes after changing it.
+The cloud site in `apps/cloud` uses all of it, so it keeps the ruled sheet of warm paper. dalliance.io takes only Tailwind from `theme.css`, the mark's squares and `focusRing`, and overrides the base styles with its own palette; nothing on it reads the paper, ink or hairline tokens. The package has no build step: both Next apps list it in `transpilePackages`, and `theme.css` has `@source "."` so Tailwind scans `ui.ts` for classes. A change there changes the cloud site, so check its sign-in page.
 
-`theme.css` copies the app's light and dark colours from `apps/desktop/src/index.css` into its own tokens: `--paper`, `--ink`, `--hairline`, `--brand` and the rest. Utilities read them through `@theme`, so they flip with the system theme without `dark:` on every class. When you change an app colour that the sites show, change it in both files.
+The live demo draws the app's window, sidebar and notebook in the app's own palette, light and dark, which `globals.css` copies from `apps/desktop/src/index.css` under `.demo`, so change both together. Mockups in the home page's tiles use the same `.demo` palette, and their numbers come from `demo/data.json`.
 
-Every page follows one grammar: a ruled sheet of warm paper, hairline bands, and short uppercase labels in a 200 px left margin. `Band` in `Chrome.tsx` draws one section. Keep band labels to one line. Shared class groups are in `@dalliance/brand/ui`, so a change to the gutter or the button happens once.
+### The live demo
 
-The masthead shows "Early preview" above "The Open-source Coding Agent for Researchers" and centres the headline over a live demo: a working miniature of the app, `Demo` in `src/components/demo/`. It draws the app's window, sidebar and notebook in the app's own palette, light and dark, which `globals.css` copies from `apps/desktop/src/index.css` under `.demo`, so change both together. It opens on a finished survival cell, rendered on the server, so the page shows the product before any script runs. A visitor can:
+The hero sits over a live demo: a working miniature of the app, `Demo` in `src/components/demo/`. It opens on a finished survival cell, rendered on the server, so the page shows the product before any script runs. A visitor can:
 
 - Click an underlined guess and pick another reading: survival measured from randomisation or first dose, in all patients, those over 65 or stage III, compared with a log-rank or Wilcoxon test. The cell reruns with its steps, and the answer, chart and code change. The popover says that in the app you type any correction.
 - Switch a cell to its Code tab.
 - Run a suggested next prompt: an adjusted hazard ratio, or early stops by reason, where the agent first asks whether to count the patients who switched arms by intention to treat or per protocol, and the answer changes with the reply.
 - Type a prompt in the empty cell at the end. The demo runs its three prompts when the words match one; anything else gets a line saying the demo only runs those, with a download link, `?from=demo`.
 
-Nothing calls a model. Runs are scripted, and every number comes from `src/components/demo/data.json`, which `scripts/demo-data.py` computes with pandas and lifelines from the same generated trial as the desktop app's `?demo&hero` notebook, plus dose dates, early stops and arm switches from its own seed. Change the data there and rerun it: its docstring says how. Charts are SVG drawn in the kernel's dark matplotlib style, so they match the app's output, and they switch to a narrower drawing under 520 px so their text stays readable on a phone. The window has a fixed height, and its notebook only scrolls once the visitor clicks or tabs into it, so a wheel passing over the hero scrolls the page. A mouse leaving the window, a click or tap outside it, or Escape hands the wheel back; on touch screens leaving doesn't count, since a finger lifting fires it. A wheel over the window before that shows a short "Click to scroll the notebook" note, and the window gets a ring while it scrolls. A new cell still scrolls into view in the notebook either way. With reduced motion, steps still play but quickly, and nothing animates. There are no analytics events, as the privacy page says.
+Nothing calls a model. Runs are scripted, and every number comes from `src/components/demo/data.json`, which `scripts/demo-data.py` computes with pandas and lifelines from the same generated trial as the desktop app's `?demo&hero` notebook, plus dose dates, early stops and arm switches from its own seed. Change the data there and rerun it: its docstring says how. Charts are SVG drawn in the kernel's matplotlib style, light or dark with the visitor's theme like the app's charts. Their colours are the `--chart-*` variables on `.demo` in `globals.css`, copied from `CHART_THEMES` in `packages/shared/src/chart-theme.ts`, so change both together. They switch to a narrower drawing under 520 px so their text stays readable on a phone. The window has a fixed height, and its notebook only scrolls once the visitor clicks or tabs into it, so a wheel passing over the hero scrolls the page. A mouse leaving the window, a click or tap outside it, or Escape hands the wheel back; on touch screens leaving doesn't count, since a finger lifting fires it. A wheel over the window before that shows a short "Click to scroll the notebook" note, and the window gets a ring while it scrolls. A new cell still scrolls into view in the notebook either way. With reduced motion, steps still play but quickly, and nothing animates. There are no analytics events, as the privacy page says.
 
-## Apps section
+## Home page
 
-The home page's `#apps` band follows the screenshot reel. `AppsFeature.tsx` shows a notebook prompt and a working miniature app with a study-group selector. Its illustrative scores and record counts are fixed local fixtures, labelled as a preview. Selecting a group changes the chart, record count and latest mean without a server or model request.
+It avoids developer words (no `.ipynb` internals, kernels, error names or Terminal commands) and leads with two promises: results you can rerun, and exactly what leaves the Mac. In order: the hero ("You do the analysis. Dalliance writes the code.", `site.headline`, one sentence per line, with `site.tagline` under it) and the demo, with a caption row of three promises under the demo window inside its grey stage (`TrustStrip`); the statement; How it works (`Showcase`); Reproducible; Careful; Privacy; example prompts by field; Versus; Pricing; the FAQ; the newest posts; and the closing call.
 
-The panel plays the Transitions.dev `skeleton` reveal once as the visitor scrolls to it, when a quarter of the panel enters the viewport. Replay the build runs it again. Fonts finish loading before measurement, and the runtime loads only when needed. The overlay uses document coordinates, so page scrolling continues without cancelling or misaligning the drawing. Resizing or interacting with the panel cancels the drawing and restores the real UI. Reduced motion uses the runtime's short fade instead of drawing. The preview uses the same `.demo` light and dark palette as the hero.
+Every claim on it has to hold for the app on this branch:
 
-The unmodified runtime and its CSS live in `src/vendor/transitions/`, together with the original license and a TypeScript declaration for the API used here. Global CSS imports both vendor stylesheets. Oxlint excludes the vendor directory. The root third-party notices link its source and license, which permits use inside a website. No external runtime, font or data request is added.
+- **Privacy** is one diagram: the Mac, the line out of it, and the model inside a Dalliance Cloud panel, which carries a Zero data retention badge and turns green when `site.zeroDataRetention` is on. The FAQ's Where does my data go answer lists what crosses the line. That list comes from the harness: variables with their columns, at most 15 rows of a printed table, charts as images, and files the agent opens (see [agent-harness.md](agent-harness.md)).
+- **Reproducible** draws on Verify, pins and the record of how a cell was made (see [notebook-model.md](notebook-model.md)).
+- **Versus** ("Coding agents write software. Dalliance answers questions.") is a table of Dalliance next to Claude Code and Codex, under their marks in the muted text colour, `ClaudeLogo mono` and `OpenAILogo`. It argues for Dalliance by saying what using them is like for a researcher, never what they can't do, since both run code and edit notebooks too. Keep every line true of both.
+- **Pricing** comes from the Pro plan's settings in Convex: $19.99 a month and `POLAR_PRO_CREDITS=1000` (see [billing.md](billing.md)). It names the credits, not their dollar value, and leaves Polar out; the privacy page names Polar. The structured data repeats the price, so change both.
+- **Support** is `site.supportEmail`, `support@dalliance.io`, shown in the patient data answer in the FAQ, the footer and the privacy page. That mailbox has to exist before the site ships.
 
-The What it needs band distinguishes notebook Python 3.9+ from Apps' separate environments using an installed Python 3.11+. The preview demonstrates the workflow; it does not execute Python or generate an app in the visitor's browser.
+**Zero data retention is behind one switch.** `site.zeroDataRetention` decides whether the trust strip, the Privacy band, the FAQ's data answer, the privacy page, the structured data's feature list and the social card's footer claim it. It's `false`, because the cloud site still runs with `ZERO_DATA_RETENTION=off` on a Hobby team (see [deploying.md](deploying.md#the-vercel-project)), and the pages then say requests go to the provider under its API terms. Set it to `true` only once every call carries the flag: move the team to Pro, remove that variable and check a call first.
+
+The Privacy band's model card and the Pricing section show the Claude, Gemini and OpenAI marks from `components/site/ModelLogos.tsx`. After them the Privacy card has `MoreMakers`, small marks for Qwen, Grok, Llama, Mistral, DeepSeek and Kimi and the words "and more", and Pricing has `MoreMakersChip`, a "+15 more" chip that opens every other maker on hover or focus. The cloud's model list is live (any model with a zero-data-retention provider that reads images, from the gateway), so the chip's count comes from `ALL_MORE`, the 15 makers beyond the big three on 2026-11-28: update that list when the gateway's changes. Single-colour marks are inline in the text colour; colour ones are files in `public/makers/`. The logos come from `@lobehub/icons-static-svg`, see `THIRD_PARTY_NOTICES.md`.
+
+**Motion.** The hero lands in one sequence on load, under a second: its mark builds itself, the sixteen squares growing in along a diagonal from the top left (`BigMark assemble`, `.site-assemble`), then each headline line rises 8px as a 4px blur clears (`.site-rise`, 350ms and 470ms in), and the subhead and download button fade in (`.site-fade`). The delays are inline on each element. Then the example prompts scroll as a marquee (`.site-marquee`); the statement's twelve cards drift past at three depths, near ones bigger and faster, far ones smaller, fainter and slower (`.site-float`), while its second sentence inks in a word at a time as it nears the middle (`.site-ink`) and its first drifts up and fades as it leaves (`.site-away`); the feature row advances every few seconds while on screen, with a pause button; and as the closing block's dotted mark comes into view, starting once about three quarters of it is on screen, it lands square by square along the hero's diagonal, then each square's crosses turn into dots, the questions becoming proof (`.site-cluster`, `.site-cross` and `.site-settle` on each mark's own `--site-mark` view timeline, timed to the mark rather than its block, since the mark sits at the block's bottom). Its rounded panel clips with `overflow-clip` for the same reason as the statement. Each cross has a hidden dot at its place that grows in as the cross turns away, so without the animation the mark keeps its crosses. The statement's motion uses CSS scroll timelines where the browser supports them, and the section clips with `overflow-clip`, never `overflow-hidden`, which would make it a scroll container and freeze them. Cards never start closer than 250px to the right edge, so tablets don't cut them off. With reduced motion, none of it moves on its own.
 
 ## Blog
 
@@ -148,54 +167,46 @@ import dark from './first-post/cover-dark.webp'
 export const cover = { light, dark, alt: '…' }
 ```
 
-`CoverImage` draws it across the sheet under the masthead, loading first since it's the largest thing above the fold. `dark` is optional; when it's there, a dark page shows it and only it loads. `blog.ts` checks the cover's shape and alt text too.
+`CoverImage` draws it rounded under the post's header, loading first since it's the largest thing above the fold, and beside each post on the index. `dark` is optional; when it's there, a dark page shows it and only it loads. `blog.ts` checks the cover's shape and alt text too.
 
 Sources are GFM footnotes: `[^1]` in the text and `[^1]: …` at the end. They collect under a Sources label at the bottom of the post, each with a link back. `remarkRehypeOptions` in `next.config.ts` names that heading. MDX only hands elements with a place in the source to `mdx-components.tsx`, and the footnotes' `<section>` and heading have none, so `[data-footnotes]` in `globals.css` styles those two; the calls, the list and its paragraphs go through the component map as usual.
 
 `@next/mdx` compiles the posts, wrapped around the config in `next.config.ts`. Its plugins are `remark-gfm` for tables, `remark-frontmatter` and `remark-mdx-frontmatter` to read the frontmatter as a `frontmatter` export, and `rehype-slug` to give each heading an id for links. Turbopack can't take plugin functions, so they're named as strings. `@next/mdx` is pinned to the same version as `next` in the catalog; bump them together.
 
-`src/mdx-components.tsx` styles each Markdown element in the site's type: Source Serif headings, Inter prose, JetBrains Mono code. A post sits in the band grid, with its date and author in the 200 px margin. Fenced `python` blocks get the live demo's highlighter, `Python` in `demo/Python.tsx`, in the app's code colours from `.demo` in `globals.css`; other languages stay plain. Markdown images load as plain images. For a screenshot, import the light and dark captures at the top of the post and use `<Figure src={light} dark={dark} alt="…" caption="…" />`, which resizes them through `next/image` and shows the dark one on a dark page.
+`src/mdx-components.tsx` styles each Markdown element in the site's type: Geist Serif headings, Manrope prose from the page, JetBrains Mono code, all in the `--s-` palette. A post's body sits in a 680 px column under its header, which holds the date, title, description and author, then the cover. Fenced `python` blocks get the live demo's highlighter, `Python` in `demo/Python.tsx`, in the app's code colours from `.demo` in `globals.css`; other languages stay plain. Markdown images load as plain images. For a screenshot, import the light and dark captures at the top of the post and use `<Figure src={light} dark={dark} alt="…" caption="…" />`, which resizes them through `next/image` and shows the dark one on a dark page. A post ends with the site's headline and a download button, `?from=blog`.
 
-Every post is built ahead of time: `generateStaticParams` lists them, and `dynamicParams = false` makes any other slug a 404. Each post gets a social card, `socialCard()` with the post's title and description in place of the headline and tagline. `blog/rss.xml` is an RSS 2.0 feed of titles and descriptions, linked from the index and from each page's `<head>`. The sitemap lists `/blog` and each published post.
+Every post is built ahead of time: `generateStaticParams` lists them, and `dynamicParams = false` makes any other slug a 404. Each post gets a social card, `socialCard()` with the post's title and description in place of the headline and tagline. `blog/rss.xml` is an RSS 2.0 feed of titles and descriptions, linked from the index and from each page's `<head>`. The sitemap lists `/blog` and each published post. The home page's From the blog section, `Articles`, lists the three newest posts and disappears when there are none.
 
-The header links the blog from 600 px up; on a phone there's no room beside the download button, so only the footer does. The home page's From the blog band, `LatestPosts`, lists the three newest posts, the first with its cover, and disappears when there are none.
+## Search
 
-### Search
+Every page has a title, a description, a canonical URL, Open Graph and Twitter tags, and a social card. Keep titles within 60 characters and descriptions within 160, which is what search results show: the layout's defaults, `site.title` and `site.description`, are the home page's. Metadata merges shallowly, so a page that sets `openGraph` or `alternates` restates the whole block, and one that sets `openGraph` needs its own `opengraph-image.tsx` and `twitter-image.tsx`, or it loses the inherited card. `feedAlternate` in `blog.ts` puts the feed in every page's `<head>`; a page that sets its own `alternates` spreads it in again.
 
-Every page has a canonical URL, a description, Open Graph and Twitter tags, and a social card. Metadata merges shallowly, so a page that sets `openGraph` or `alternates` restates the whole block. `feedAlternate` in `blog.ts` puts the feed in every page's `<head>`; a page that sets its own `alternates` spreads it in again.
+The social card, `socialCard()` in `card.tsx`, is the site's look on the light canvas: the mark and name, a Geist Serif headline with one sentence per line, a line under it and a footer. It can't read WOFF2, which is all the `geist` package ships, so Geist Serif Regular is converted once to `src/assets/fonts/GeistSerif-Regular.ttf`; Inter stands in for Manrope. The blog, each post and the privacy page pass their own headline and tagline.
 
 Structured data, through `jsonLdScript()` in `seo.ts`:
 
 | Page | Types |
 | --- | --- |
-| Home | `WebSite`, `Organization` (the publisher, with the mark from `apple-icon.tsx` as its logo) and `SoftwareApplication` |
+| Home | `WebSite`, `Organization` (the publisher, with the mark from `apple-icon.tsx` as its logo), `SoftwareApplication` (with the Pro plan as a monthly `Offer`, the feature list and the `hero` screenshot) and `FAQPage`, built from `lib/faqs.ts`, the same entries the FAQ shows |
 | `/blog` | `Blog`, listing each published post |
 | A post | `BlogPosting`, with the cover and the social card as images, and a `BreadcrumbList` from the home page through the blog |
 
-A post's page is one `<article>`, from the headline through the sources. The sitemap dates each post by `updated`, and moves the home page and `/blog` to the newest post's date, since both list it. The privacy page's date in `sitemap.ts` matches the one the page shows, so change both together.
+Each page has one `<h1>`. A post's page is one `<article>`, from the headline through the sources. The sitemap dates the home page and `/blog` by `site.homeUpdated`, or the newest post's date when that's later, since both list it, each post by `updated`, and the privacy page by `site.privacyUpdated`, the date the page shows. Change those dates when the copy changes. The 404 is `noindex`.
 
 ## Screenshots
 
-`src/assets/shots/` holds seven scenes, each as `<scene>-light.png` and `<scene>-dark.png`, at 3200 by 2000. `hero` is the screenshot in the page's structured data. The reel on the home page and the repo README use the other six.
+`src/assets/shots/` holds two captures at 3200 by 2000: `hero-light.png`, the screenshot in the home page's structured data, and `answer-light.png` with `answer-dark.png`, which the repo README shows.
 
 To recapture:
 
-1. Build the renderer and serve it with `vite preview`. See [development.md](development.md#browser-preview).
-2. Open `/?demo` in a 1600 by 1000 window at 2x, once in light mode and once in dark. For `hero`, open `/?demo&hero` instead.
-3. Capture each scene:
+1. Build the renderer and serve it with `vite preview`. See [development.md](development.md#looking-at-the-ui-without-electron).
+2. Open the page in a 1600 by 1000 window at 2x: `/?demo&hero` for `hero`, light mode; `/?demo` for `answer`, once in light mode and once in dark.
+3. For `hero`, capture `Survival analysis.ipynb` in `REGIMEN-2 Trial`, opened on the Kaplan-Meier cell with its chart. For `answer`, capture the "Median survival and 2-year survival by arm" cell.
 
-| Scene | What's on screen |
-| --- | --- |
-| `hero` | `Survival analysis.ipynb` in `REGIMEN-2 Trial`, opened on the Kaplan-Meier cell with its chart |
-| `answer` | The "Median survival and 2-year survival by arm" cell |
-| `ask` | The last cell after pressing Run, with the agent asking how to count patients who switched arms |
-| `guess` | An underlined assumption being corrected |
-| `code` | That cell's Code tab |
-| `history` | The History pane, Cmd+3 |
-| `models` | The model picker open |
-
-The demo notebooks live in `apps/desktop/src/dev/demo.ts`: `sampleNotebook()` for the reel, `heroNotebook()` for the hero. Change them there if a scene needs different data. The hero's numbers, tables and chart came from running its cells on the real kernel against a generated `patients.csv`. The chart is saved as `src/dev/hero-chart.png`, so if you change that cell's code, rerun it and replace the file, and the cell's `width` and `height` with the ones the kernel sent.
+The demo notebooks live in `apps/desktop/src/dev/demo.ts`: `sampleNotebook()` and `heroNotebook()`. Change them there if a scene needs different data. The hero's numbers, tables and chart came from running its cells on the real kernel against a generated `patients.csv`. The chart is saved as `src/dev/hero-chart.png`, so if you change that cell's code, rerun it and replace the file, and the cell's `width` and `height` with the ones the kernel sent.
 
 ## Privacy page
 
-The privacy page lists what the site counts through Vercel Web Analytics and what the download log records, what the app keeps on the user's Mac, and what goes with a model request, and says the app sends no telemetry. Update it in the same change if any of that stops being true, for example if you add a field to the download log, custom analytics events, or telemetry in the app. Model requests go directly to the user's selected Anthropic, Google, or OpenAI account. Retention and training policies depend on that provider account, see [providers.md](providers.md#data-and-usage).
+The privacy page lists what the site counts through Vercel Web Analytics and what the download log records, what the app keeps on the user's Mac, what the account holds, what goes with a model request and where it goes, the services that handle any of it (Vercel, the model providers, Convex, Polar and Resend), and that the app sends no telemetry. Its model request section follows `site.zeroDataRetention`, and it ends with the support address. Update it in the same change if any of that stops being true, for example if you add a field to the download log, custom analytics events, a new service, or telemetry in the app, and move `site.privacyUpdated` to that day. Model requests go through Dalliance Cloud, see [cloud.md](cloud.md#zero-data-retention).
+
+The site doesn't link to the source or call the app open source: the repo is private.

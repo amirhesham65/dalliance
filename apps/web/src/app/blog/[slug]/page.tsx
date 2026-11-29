@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Act, SiteFooter, SiteHeader } from '@/components/Chrome'
 import { CoverImage } from '@/components/CoverImage'
+import { Download, Shell, eyebrow, serif, wrap } from '@/components/site/ui'
 import { feedAlternate, formatDate, listPosts, loadPost } from '@/lib/blog'
 import { jsonLdScript, publisher } from '@/lib/seo'
 import { site } from '@/lib/site'
-import { gutter, headline, label, labelMono, mastheadRuled, sheet, support } from '@dalliance/brand/ui'
 
 // Every post is built ahead of time; any other slug is a 404
 export const dynamicParams = false
@@ -80,40 +79,51 @@ export default async function BlogPost({ params }: PageProps<'/blog/[slug]'>) {
   }
 
   return (
-    <>
+    <Shell>
       {jsonLdScript(jsonLd)}
-      <SiteHeader />
-      <main id="main">
-        {/* One article from the headline to the last source, so readers and crawlers take it as a whole */}
-        <article>
-          <header className={sheet}>
-            <div className={mastheadRuled}>
-              <p className={`${labelMono} mb-4`}>
-                <Link href="/blog">Blog</Link>
-                {post.draft && <span className="ml-2 text-ink-faint">Draft</span>}
-              </p>
-              <h1 className={headline}>{post.title}</h1>
-              <p className={support}>{post.description}</p>
-            </div>
-            {post.cover && <CoverImage cover={post.cover} />}
-          </header>
-          <div className={`${sheet} ${gutter} border-b py-8 lg:grid lg:grid-cols-[200px_1fr] lg:gap-14 lg:py-14`}>
-            {/* The byline sits in the margin, where every other band keeps its label */}
-            <p className={`${label} mb-6 lg:mb-0 lg:pt-[5px]`}>
+      {/* One article from the headline to the last source, so readers and crawlers take it as a whole */}
+      <article>
+        <header className={`${wrap} pt-16 sm:pt-28`}>
+          <div className="mx-auto max-w-[760px]">
+            <p className={`${eyebrow} flex flex-wrap gap-x-3`}>
+              <Link href="/blog" className="transition-colors hover:text-(--s-ink)">
+                Blog
+              </Link>
+              <span aria-hidden>·</span>
               <time dateTime={post.date}>{formatDate(post.date)}</time>
-              <span className="block">{post.author}</span>
+              {post.draft && <span className="text-(--s-faint)">Draft</span>}
             </p>
-            <div className="max-w-[62ch] min-w-0">
-              <Body />
-            </div>
+            <h1 className={`${serif} mt-5 text-[40px] leading-[1.08] tracking-[-0.03em] text-balance text-(--s-ink) sm:text-[58px]`}>{post.title}</h1>
+            <p className="mt-6 text-[18px] leading-[1.55] text-pretty text-(--s-muted) sm:text-[20px]">{post.description}</p>
+            <p className="mt-6 text-[15px] text-(--s-muted)">
+              By <span className="text-(--s-ink)">{post.author}</span>
+            </p>
           </div>
-        </article>
-        <div className={`${sheet} ${gutter} border-b py-14 lg:py-22`}>
-          <p className="max-w-[30ch] font-serif text-[30px] leading-[1.3] font-medium tracking-[-0.02em] text-ink lg:text-[40px]">Write the question. Keep the code.</p>
-          <Act from="blog" />
+          {post.cover && (
+            <div className="mx-auto mt-12 max-w-[1200px] sm:mt-16">
+              <CoverImage cover={post.cover} />
+            </div>
+          )}
+        </header>
+        <div className={`${wrap} py-14 sm:py-20`}>
+          <div className="mx-auto max-w-[680px] min-w-0 text-[17px] leading-[1.7] text-(--s-soft)">
+            <Body />
+          </div>
         </div>
-      </main>
-      <SiteFooter />
-    </>
+      </article>
+      <section aria-labelledby="post-end" className={`${wrap} pb-20 sm:pb-32`}>
+        <div className="mx-auto flex max-w-[760px] flex-col items-start gap-8 rounded-[30px] bg-(--s-tile) p-8 sm:p-12">
+          <h2 id="post-end" className={`${serif} text-[32px] leading-[1.1] tracking-[-0.025em] text-balance text-(--s-ink) sm:text-[44px]`}>
+            {/* One sentence per line, as the home page sets the headline */}
+            {site.headline.split(/(?<=\.) /).map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </h2>
+          <Download from="blog" large />
+        </div>
+      </section>
+    </Shell>
   )
 }

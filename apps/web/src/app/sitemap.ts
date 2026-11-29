@@ -2,9 +2,8 @@ import type { MetadataRoute } from 'next'
 import { listPosts } from '@/lib/blog'
 import { site } from '@/lib/site'
 
-// When the home page's own copy last changed. The privacy page's matches the date it shows
-const home = '2026-09-27'
-const privacy = '2026-10-03'
+const home = site.homeUpdated
+const privacy = site.privacyUpdated
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = (await listPosts()).filter((p) => !p.draft)

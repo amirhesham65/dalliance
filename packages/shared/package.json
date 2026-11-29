@@ -3,18 +3,22 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Notebook types, .ipynb conversion, IPC, provider models, output comparison, and Python helpers.",
+  "description": "The notebook model, .ipynb conversion, output normalizing, Verify's comparison and code checks, IPC contract, the Dalliance Cloud contract, the admin app's metrics and leaked tool-call cleanup, used by the renderer, the Electron main process, the cloud site and the backend.",
   "exports": {
-    "./apps": "./src/apps.ts",
     "./chart-theme": "./src/chart-theme.ts",
     "./notebook": "./src/notebook.ts",
     "./ipynb": "./src/ipynb.ts",
     "./ipc": "./src/ipc.ts",
+    "./cloud": "./src/cloud.ts",
+    "./cloud-api": "./src/cloud-api.ts",
+    "./metrics": "./src/metrics.ts",
     "./leaked": "./src/leaked.ts",
     "./normalize": "./src/normalize.ts",
     "./python": "./src/python.ts",
-    "./verify": "./src/verify.ts",
-    "./models": "./src/models.ts"
+    "./verify": "./src/verify.ts"
+  },
+  "dependencies": {
+    "convex": "catalog:"
   },
   "scripts": {
     "test": "vitest run",
@@ -25,6 +29,5 @@
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "license": "Apache-2.0"
+  }
 }

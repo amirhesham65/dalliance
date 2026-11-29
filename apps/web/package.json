@@ -18,6 +18,7 @@
     "@next/mdx": "16.3.6",
     "@upstash/redis": "^1.39.0",
     "@vercel/analytics": "^2.0.1",
+    "geist": "1.9.2",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -36,6 +37,5 @@
     "@types/react-dom": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:"
-  },
-  "license": "Apache-2.0"
+  }
 }

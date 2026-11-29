@@ -1,6 +1,4 @@
-import type { ProviderId } from './models'
-import type { ChartThemeName } from './chart-theme'
-import type { AppView } from './apps'
+import type { PlanKey, PlanOption, PlanUsage, SubscriptionView } from './cloud'
 import type { Correction, CreatedVariable, Notebook, Output, Pins, Provenance } from './notebook'
 
 /** One line in a cell's activity log: what the agent did while writing the cell. */
@@ -25,15 +23,13 @@ export type RunEvent =
   | { type: 'question'; requestId: string; question: string; options: string[] }
   | { type: 'approval'; requestId: string; title: string; detail: string }
   /**
-   * A short name for the cell arrived. It can land before or after the run ends. `cost` reports its
-   * token usage, which counts toward the notebook total even when the display is off.
+   * A short name for the cell arrived. It can land before or after the run ends. With Show costs on, `cost` is
+   * what naming it cost, which counts toward the notebook's total.
    */
   | { type: 'title'; title: string; prompt: string; cost?: RunCost }
 
 export interface RunCellRequest {
   cellId: string
-  /** Workspace-relative notebook name, used only for the app's source link. */
-  notebookName?: string | null
   prompt: string
   code: string
   /** True when the agent must write the code. False to run the existing code directly. */
@@ -41,7 +37,7 @@ export interface RunCellRequest {
   corrections: Correction[]
   /** Files attached to the cell, as paths inside the notebook's folder. */
   attachments: string[]
-  /** Ask the selected model for a title while a generated cell runs. */
+  /** Ask the small model for a title while the cell runs. */
   nameIt?: boolean
   previousCells: { kind: 'prompt' | 'note'; text: string; code?: string }[]
 }
@@ -56,6 +52,8 @@ export interface RunStep {
   reasoning: string | null
   /** The tokens the call used. */
   usage: StepUsage
+  /** The gateway's id for the call, which Dalliance Cloud bills by. Null when the gateway sent none. */
+  generationId: string | null
 }
 
 /** Tokens one model call used, as the provider reported them. A count the provider left out is 0. */
@@ -72,8 +70,13 @@ export interface StepUsage {
   reasoningTokens: number
 }
 
-/** Tokens used by a run or a title request. */
+/**
+ * What a run's model calls cost, for Show costs. See docs/agent-harness.md. Dalliance Cloud counts the credits after
+ * each call, so the run only names its calls; the renderer asks for the credits by generation id through
+ * `countCredits()`. `tokens` is what the calls used, for when the credits never arrive.
+ */
 export interface RunCost {
+  generationIds: string[]
   tokens: number
 }
 
@@ -84,8 +87,6 @@ export interface CellRunResult {
   executionCount: number | null
   durationMs: number
   generated: boolean
-  /** A failed app build counts as attempted work even when no notebook Python ran. */
-  appBuildError?: string
   interpretation: string | null
   answer: string | null
   /** Follow-up prompts the agent suggests. */
@@ -95,11 +96,11 @@ export interface CellRunResult {
   activity: ActivityItem[]
   /** Every model call of a generated run, in order. Empty for a plain run of saved code. */
   steps: RunStep[]
-  /** Reported token usage. Absent when no model ran, collected even when its display is off. */
+  /** What the model calls cost. Only with Show costs on, and only for a run that called a model. */
   cost?: RunCost
   /** How a generated run made the code. Absent for a plain run of saved code, which keeps the cell's record. */
   provenance?: Provenance | null
-  /** Why the run failed, when the problem was not a Python error (missing key, stopped, the agent gave up). */
+  /** Why the run failed, when the problem was not a Python error (signed out, stopped, the agent gave up). */
   error: string | null
 }
 
@@ -131,24 +132,19 @@ export function offeredEffort(effort: unknown): Effort {
 }
 
 export interface SettingsView {
-  /** Provider and native model ID, such as `anthropic/claude-sonnet-5-5`. */
+  /** A gateway id like `anthropic/claude-sonnet-5.5`. Models run on Dalliance Cloud. See docs/cloud.md. */
   model: string
   effort: Effort
   pythonPath: string | null
   approvalMode: 'interactive' | 'background'
-  /** Whether the selected model names generated cells for the outline. */
+  /** Whether a small model names cells for the outline. */
   autoTitles: boolean
   /** Whether the agent proposes follow-up prompts under a finished cell. */
   suggestNext: boolean
-  /** Whether the Activity pane shows token usage for runs and the notebook total. Off by default. */
-  showUsage: boolean
-  /** Last selected model for each provider. Contains no keys. */
-  providerModels: Partial<Record<ProviderId, string>>
+  /** Whether the Activity pane shows what each run cost, and the notebook's total. Off by default. */
+  showCosts: boolean
   /** True once the first-run setup was finished or skipped. */
   onboarded: boolean
-  appsIdleMinutes: number
-  appsMaxRunning: number
-  appsHistoryLimit: number
 }
 
 export interface SettingsUpdate {
@@ -158,14 +154,11 @@ export interface SettingsUpdate {
   approvalMode?: 'interactive' | 'background'
   autoTitles?: boolean
   suggestNext?: boolean
-  showUsage?: boolean
+  showCosts?: boolean
   onboarded?: boolean
-  appsIdleMinutes?: number
-  appsMaxRunning?: number
-  appsHistoryLimit?: number
 }
 
-/** A model in the local catalog or the user's custom selection. */
+/** A model Dalliance Cloud runs, for the model picker. */
 export interface ModelOption {
   id: string
   name: string
@@ -303,12 +296,31 @@ export type MenuAction =
   | `pane-${PaneName}`
 
 /** The side panes, as the menu names them. */
-export type PaneName = 'brief' | 'variables' | 'history' | 'files' | 'pinned' | 'activity' | 'apps'
+export type PaneName = 'brief' | 'variables' | 'history' | 'files' | 'pinned' | 'activity'
 
-/** Key status only. Saved key values never return to the renderer. */
-export interface ProviderKeysView {
-  configured: Record<ProviderId, boolean>
-  persistent: boolean
+/** The Dalliance account, as the renderer sees it. The session itself stays in the main process. */
+export interface AccountView {
+  /** Null when signed out. */
+  user: { name: string; email: string } | null
+  /** True until the first answer about the stored session. */
+  checking: boolean
+  /** True while the sign-in page is open in the browser, so the renderer can offer the code field. */
+  waiting: boolean
+  /** Why the account couldn't be checked or a code didn't work. The last known user stays. */
+  error: string | null
+}
+
+/** The plan, as the renderer sees it. The main process talks to Dalliance Cloud. */
+export interface BillingView {
+  plans: PlanOption[]
+  /** Null when signed out or without a plan. */
+  subscription: SubscriptionView | null
+  /** Credits used this billing period, against what the plan includes. Null without a plan. */
+  usage: PlanUsage | null
+  /** True until the first answer from Dalliance Cloud. */
+  loading: boolean
+  /** True once checkout opened in the browser, until a plan arrives. */
+  checkingOut: boolean
   error: string | null
 }
 
@@ -320,17 +332,6 @@ export interface UpdateView {
 /** Everything the preload script exposes as window.dalliance. */
 export interface DallianceApi {
   platform: string
-  listApps(): Promise<AppView[]>
-  startApp(id: string): Promise<AppView>
-  stopApp(id: string): Promise<void>
-  restoreApp(id: string): Promise<void>
-  refreshAppData(id: string): Promise<void>
-  deleteApp(id: string): Promise<boolean>
-  clearAppHistory(id: string): Promise<boolean>
-  keepAppRunning(id: string, keep: boolean): Promise<void>
-  setVisibleApp(id: string | null): void
-  onAppsChanged(listener: () => void): () => void
-  onAppearanceChanged(listener: (appearance: ChartThemeName) => void): () => void
   runCell(request: RunCellRequest): Promise<CellRunResult>
   onRunEvent(listener: (cellId: string, event: RunEvent) => void): () => void
   respond(requestId: string, answer: string | boolean | null): void
@@ -396,9 +397,24 @@ export interface DallianceApi {
   saveDraft(state: DraftState): void
   setDocumentState(state: { path: string | null; dirty: boolean }): void
   onMenu(listener: (action: MenuAction) => void): () => void
-  getProviderKeys(): Promise<ProviderKeysView>
-  /** An empty key removes the provider's saved key. */
-  setProviderKey(provider: ProviderId, key: string): Promise<ProviderKeysView>
+  getAccount(): Promise<AccountView>
+  /** Opens the sign-in page in the browser. */
+  signIn(): Promise<AccountView>
+  /** Redeems the code the sign-in page shows when the browser couldn't open the app. */
+  redeemSignInCode(code: string): Promise<AccountView>
+  signOut(): Promise<AccountView>
+  onAccount(listener: (account: AccountView) => void): () => void
+  getBilling(): Promise<BillingView>
+  /** Opens checkout for a plan in the browser. */
+  startCheckout(plan: PlanKey): Promise<BillingView>
+  /** Opens the billing portal in the browser: invoices, the card, cancelling. */
+  openBillingPortal(): Promise<BillingView>
+  onBilling(listener: (billing: BillingView) => void): () => void
+  /**
+   * The credits Dalliance Cloud counted for these calls, waiting until every one has landed or 90 seconds pass.
+   * Null when none were counted, or in builds without Dalliance Cloud.
+   */
+  countCredits(generationIds: string[]): Promise<number | null>
   /** A newer release, once a check has found one. Null until then, and always in development. */
   getUpdate(): Promise<UpdateView | null>
   /** Opens the website's download in the browser, which serves the newest release. */
@@ -407,17 +423,6 @@ export interface DallianceApi {
 }
 
 export const IPC = {
-  listApps: 'list-apps',
-  startApp: 'start-app',
-  stopApp: 'stop-app',
-  restoreApp: 'restore-app',
-  appsChanged: 'apps-changed',
-  appearanceChanged: 'appearance-changed',
-  refreshAppData: 'refresh-app-data',
-  deleteApp: 'delete-app',
-  clearAppHistory: 'clear-app-history',
-  keepAppRunning: 'keep-app-running',
-  visibleApp: 'visible-app',
   runCell: 'run-cell',
   runEvent: 'run-event',
   respond: 'respond',
@@ -457,8 +462,16 @@ export const IPC = {
   menu: 'menu',
   /** Sent by the preload when the page subscribes to menu actions, so the main process knows it can send one. */
   menuReady: 'menu-ready',
-  getProviderKeys: 'get-provider-keys',
-  setProviderKey: 'set-provider-key',
+  getAccount: 'get-account',
+  signIn: 'sign-in',
+  redeemSignInCode: 'redeem-sign-in-code',
+  signOut: 'sign-out',
+  accountChanged: 'account-changed',
+  getBilling: 'get-billing',
+  startCheckout: 'start-checkout',
+  openBillingPortal: 'open-billing-portal',
+  billingChanged: 'billing-changed',
+  countCredits: 'count-credits',
   getUpdate: 'get-update',
   downloadUpdate: 'download-update',
   updateFound: 'update-found',

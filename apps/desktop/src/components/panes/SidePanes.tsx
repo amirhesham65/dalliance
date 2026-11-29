@@ -18,7 +18,6 @@ import type { PromptCell } from '@dalliance/shared/notebook'
 import { type LogEntry, type VariablesView, actions, getApi, useNotebook } from '@/store/notebook-store'
 import { BriefPane } from './BriefPane'
 import { Pane } from './Pane'
-import { AppsPane } from '@/components/apps/AppsPane'
 
 /** The one side pane that is open, if any. */
 export function SidePane() {
@@ -50,7 +49,6 @@ export function SidePane() {
         {pane === 'files' && <FilesPane />}
         {pane === 'pinned' && <PinnedPane />}
         {pane === 'activity' && <ActivityPane />}
-        {pane === 'apps' && <AppsPane />}
       </ErrorBoundary>
     </div>
   )
@@ -321,14 +319,14 @@ const LOG_ICON: Record<LogEntry['kind'], ReactNode> = {
 }
 
 /**
- * What happened in this session, newest first. Click an entry to jump to its cell. With Show token usage on, each run
- * shows its token usage, and the top shows the notebook total.
+ * What happened in this session, newest first. Click an entry to jump to its cell. With Show costs on, each run
+ * says what it cost, and the top says what the notebook has cost so far.
  */
 function ActivityPane() {
   const log = useNotebook((s) => s.log)
   const cells = useNotebook((s) => s.notebook.cells)
-  const showUsage = useNotebook((s) => s.settings?.showUsage === true)
-  const total = useNotebook((s) => (showUsage ? spendText(s.spend) : null))
+  const showCosts = useNotebook((s) => s.settings?.showCosts === true)
+  const total = useNotebook((s) => (showCosts ? spendText(s.spend) : null))
   const now = useNow()
   return (
     <Pane
@@ -344,7 +342,7 @@ function ActivityPane() {
       }
     >
       {total && (
-        <p aria-label="This notebook's token usage" className="mx-4 mb-2 border-b pb-2 text-xs leading-[1.5] text-muted-foreground tabular-nums">
+        <p aria-label="This notebook's cost" className="mx-4 mb-2 border-b pb-2 text-xs leading-[1.5] text-muted-foreground tabular-nums">
           This notebook: {total}
         </p>
       )}
@@ -365,7 +363,7 @@ function ActivityPane() {
                   <span className="flex h-[1.45em] shrink-0 items-center [&_svg]:size-3.5">{LOG_ICON[e.kind]}</span>
                   <span className={cn('min-w-0 flex-1', e.kind === 'failed' ? 'text-foreground' : 'text-muted-foreground')}>
                     {e.text}
-                    {showUsage && e.cost && <span className="block text-xs text-faint tabular-nums">{costText(e.cost)}</span>}
+                    {showCosts && e.cost && <span className="block text-xs text-faint tabular-nums">{costText(e.cost)}</span>}
                   </span>
                   <span className="shrink-0 text-xs leading-[1.45rem] text-faint tabular-nums">{ago(e.at, now)}</span>
                 </button>

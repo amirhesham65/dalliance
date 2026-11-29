@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { mkdir, readFile, rmdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, app, dialog, ipcMain, nativeTheme, safeStorage, shell } from 'electron'
+import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, app, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { DESKTOP_SCHEME } from '@dalliance/shared/cloud'
 import {
   type AttachResult,
   type CreatedProject,
@@ -18,30 +19,34 @@ import {
 import { fromIpynb, pinsFromNb, toIpynb } from '@dalliance/shared/ipynb'
 import type { Notebook } from '@dalliance/shared/notebook'
 import { writeFileAtomic } from './atomic-write'
+import { Account } from './cloud/account'
+import { Billing } from './cloud/billing'
+import { type CloudConfig, cloudUrl, deepLinkFromArgv, fetchCloudConfig } from './cloud/config'
 import { listModels } from './harness/model'
 import { DraftStore } from './draft'
 import { prepareImage } from './images'
-import { type AppPage, isAppUrl, isTrustedSender } from './ipc-sender'
+import { type AppPage, isTrustedSender } from './ipc-sender'
 import { buildMenu } from './menu'
 import { folderForNewNotebook, newNotebookPath, notebookInProject, notebookPathIn, projectPathIn, renameNotebookFile } from './notebook-files'
 import { isBroadFolder } from './harness/workspace'
 import { OpenQueue, notebookFromArgv } from './open-files'
 import { NotebookSession } from './session'
 import { SettingsStore } from './settings'
-import { ProviderKeys } from './provider-keys'
 import { Updates } from './updates'
 import { copyIntoUploads } from './uploads'
 import { workspaceFile } from './workspace-files'
-import { restrictAppPermissions } from './apps/permissions'
-import { verifyAppPage } from './apps/verify-app'
 
 const isMac = process.platform === 'darwin'
 const TITLE_BAR_HEIGHT = 48
 
 // One copy of the app at a time. A second launch hands its command line to this one through 'second-instance'
-// and exits at once, before it reads settings.
+// and exits at once, before it reads settings or signs in to anything.
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.exit(0)
+
+// In development, read .env in the project folder, which can point the app at a local Dalliance Cloud
+const envFile = path.join(app.getAppPath(), '.env')
+if (!app.isPackaged && existsSync(envFile)) process.loadEnvFile(envFile)
 
 let win: BrowserWindow | null = null
 let documentState = { path: null as string | null, dirty: false }
@@ -49,12 +54,27 @@ let allowClose = false
 // Set when the close dialog chose Save: once the save lands, the window closes
 let allowCloseAfterSave = false
 
-const keys = new ProviderKeys(app.getPath('userData'), {
-  available: () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
-  encrypt: (value) => safeStorage.encryptString(value),
-  decrypt: (value) => safeStorage.decryptString(value),
+// Dalliance Cloud: the account, the plan and the models. See docs/cloud.md
+const cloud = cloudUrl(app.isPackaged)
+const account = new Account({ userData: app.getPath('userData'), cloud, getWindow: () => win })
+let cloudConfig: Promise<CloudConfig> | null = null
+const billing = new Billing({
+  // Asked once and kept. A failure is forgotten, so the next attempt asks again
+  convexUrl: async () => {
+    cloudConfig ??= fetchCloudConfig(cloud).catch((err: unknown) => {
+      cloudConfig = null
+      throw err
+    })
+    return (await cloudConfig).convexUrl
+  },
+  token: () => account.convexToken(),
+  open: (url) => shell.openExternal(url),
 })
-const settings = new SettingsStore(app.getPath('userData'), keys.get)
+const settings = new SettingsStore(app.getPath('userData'), {
+  baseURL: `${cloud}/api/ai`,
+  signedIn: () => account.signedIn,
+  token: () => account.convexToken(),
+})
 const drafts = new DraftStore(app.getPath('userData'))
 // Newer releases, offered as a download. See docs/releasing.md
 const updates = new Updates({ version: app.getVersion(), open: (url) => shell.openExternal(url) })
@@ -71,12 +91,6 @@ const session = new NotebookSession({
   },
   prepareImage,
   chartTheme: () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'),
-  verifyApp: verifyAppPage,
-  approveApp: async (message, detail) => {
-    if (!win) return false
-    const result = await dialog.showMessageBox(win, { type: 'question', message, detail, buttons: ['Allow', 'Cancel'], defaultId: 1, cancelId: 1 })
-    return result.response === 0
-  },
 })
 
 /** Paths from the renderer are only trusted to name a notebook file. Anything else goes through the Save dialog. */
@@ -182,22 +196,10 @@ function createWindow() {
   const onTheme = () => {
     if (!win || win.isDestroyed()) return
     win.setBackgroundColor(canvas().color)
-    win.webContents.send(IPC.appearanceChanged, nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
-    // Electron can update media-query values without notifying existing MediaQueryLists.
-    // Streamlit 1.66's afterprint handler recalculates its active system theme without rerunning Python.
-    const syncApps = () => {
-      if (!win || win.isDestroyed()) return
-      for (const frame of win.webContents.mainFrame.frames) if (session.appFollowsAppearance(frame.url)) {
-        void frame.executeJavaScript("window.dispatchEvent(new Event('afterprint'))").catch(() => {})
-      }
-    }
-    setTimeout(syncApps, 100)
     if (!isMac) win.setTitleBarOverlay({ ...canvas(), height: TITLE_BAR_HEIGHT })
   }
   nativeTheme.on('updated', onTheme)
   win.on('closed', () => nativeTheme.off('updated', onTheme))
-
-  restrictAppPermissions(win.webContents.session, (contents, url) => contents === win?.webContents && isAppUrl(url, appPage))
 
   // Links open in the default browser, never in a new Electron window
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -205,9 +207,6 @@ function createWindow() {
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
-  win.webContents.on('will-frame-navigate', (event) => {
-    if (!event.isMainFrame && event.url !== 'about:blank' && !session.allowsAppUrl(event.url)) event.preventDefault()
-  })
 
   win.on('close', (event) => {
     if (allowClose || !documentState.dirty || !win) return
@@ -234,7 +233,6 @@ function createWindow() {
   win.on('closed', () => {
     win = null
     opens.setReady(false)
-    void session.resetApps()
   })
 
   if (appPage.devServerUrl) void win.loadURL(appPage.devServerUrl)
@@ -248,6 +246,15 @@ function showWindow() {
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
+}
+
+/**
+ * A link on the app's scheme, from the browser. A sign-in link redeems its code; `io.dalliance.app://billing`,
+ * from the page after checkout, only brings the app forward.
+ */
+function openLink(link: string) {
+  account.handleLink(link)
+  showWindow()
 }
 
 /** A file from Finder, the Dock or a second launch. It opens as if picked in the Open dialog. */
@@ -288,29 +295,6 @@ function on<A extends unknown[]>(channel: string, listener: (event: IpcMainEvent
 
 function registerIpc() {
   handle(IPC.runCell, (event, request: RunCellRequest) => session.runCell(request, event.sender))
-  handle(IPC.listApps, () => session.listApps())
-  handle(IPC.startApp, (_event, id: string) => session.startApp(id))
-  handle(IPC.stopApp, (_event, id: string) => session.stopApp(id))
-  handle(IPC.restoreApp, (_event, id: string) => session.restoreApp(id))
-  handle(IPC.refreshAppData, (_event, id: string) => session.refreshAppData(id))
-  handle(IPC.keepAppRunning, (_event, id: string, keep: boolean) => session.keepAppRunning(id, keep))
-  on(IPC.visibleApp, (_event, id: string | null) => { try { session.setVisibleApp(id) } catch { /* Ignore malformed fire-and-forget state. */ } })
-  handle(IPC.deleteApp, async (_event, id: string) => {
-    if (!win) return false
-    const app = (await session.listApps()).find((a) => a.id === id)
-    if (!app) throw new Error('App not found.')
-    const choice = await dialog.showMessageBox(win, { type: 'warning', message: `Delete "${app.title}"?`, detail: 'This removes its code, snapshots, app-created files and version history. Notebook cells remain.', buttons: ['Cancel', 'Delete app'], defaultId: 0, cancelId: 0 })
-    if (choice.response !== 1) return false
-    await session.deleteApp(id)
-    return true
-  })
-  handle(IPC.clearAppHistory, async (_event, id: string) => {
-    if (!win) return false
-    const choice = await dialog.showMessageBox(win, { type: 'warning', message: 'Delete the saved versions of this app?', detail: 'The current app and its data stay. Previous versions will no longer be recoverable.', buttons: ['Cancel', 'Clear history'], defaultId: 0, cancelId: 0 })
-    if (choice.response !== 1) return false
-    await session.clearAppHistory(id)
-    return true
-  })
   on(IPC.respond, (_e, requestId: string, answer: string | boolean | null) => session.respond(requestId, answer))
   handle(IPC.interrupt, () => session.interrupt())
   handle(IPC.restartKernel, () => session.restart())
@@ -318,14 +302,11 @@ function registerIpc() {
   handle(IPC.listVariables, () => session.variables())
   handle(IPC.listPackages, () => session.environment())
   handle(IPC.getSettings, () => settings.view())
-  handle(IPC.listModels, () => listModels(keys.get))
+  handle(IPC.listModels, () => listModels(settings.modelConfig().cloud))
   handle(IPC.updateSettings, async (_e, update: SettingsUpdate) => {
     const pythonChanged = update.pythonPath !== undefined && update.pythonPath !== settings.pythonPath
     const view = settings.update(update)
-    if (update.appsIdleMinutes !== undefined || update.appsMaxRunning !== undefined || update.appsHistoryLimit !== undefined) await session.applyAppPolicy()
-    if (pythonChanged) {
-      await session.restart()
-    }
+    if (pythonChanged) await session.restart()
     return view
   })
   handle(IPC.pythonState, () => session.pythonState())
@@ -577,11 +558,35 @@ function registerIpc() {
     updateTitle()
   })
 
-  handle(IPC.getProviderKeys, () => keys.view())
-  handle(IPC.setProviderKey, (_e, provider: unknown, key: unknown) => keys.set(provider, key))
+  // Dalliance Cloud
+  handle(IPC.getAccount, () => account.current)
+  handle(IPC.signIn, () => account.signIn())
+  handle(IPC.redeemSignInCode, (_e, code: string) => (typeof code === 'string' ? account.redeem(code) : account.current))
+  handle(IPC.signOut, () => account.signOut())
+  handle(IPC.getBilling, () => billing.current)
+  handle(IPC.startCheckout, (_e, plan: string) => (plan === 'pro' ? billing.checkout(plan) : billing.current))
+  handle(IPC.openBillingPortal, () => billing.portal())
+  handle(IPC.countCredits, (_e, ids: unknown) => {
+    const generationIds = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []
+    return billing.credits(generationIds)
+  })
 
   handle(IPC.getUpdate, () => updates.current)
   handle(IPC.downloadUpdate, () => updates.download())
+}
+
+/** Sends account and plan changes to the page, and keeps the plan following the account. */
+function watchCloud() {
+  const send = (channel: string, view: unknown) => {
+    if (win && !win.isDestroyed()) win.webContents.send(channel, view)
+  }
+  account.onChange((view) => {
+    billing.setSignedIn(view.user != null)
+    send(IPC.accountChanged, view)
+  })
+  billing.onChange((view) => send(IPC.billingChanged, view))
+  void account.refresh()
+  void billing.connect()
 }
 
 /** Sends a newer release to the page. Only a packaged build checks: in development the version means nothing. */
@@ -592,6 +597,16 @@ function watchUpdates() {
   if (app.isPackaged) updates.start()
 }
 
+/** Makes the OS send links on the app's scheme here. Packaged builds also list it in electron-builder's protocols. */
+function registerScheme() {
+  // Development runs the Electron binary on the project folder, so the OS has to be told to pass that folder too
+  const registered =
+    process.defaultApp && process.argv[1]
+      ? app.setAsDefaultProtocolClient(DESKTOP_SCHEME, process.execPath, [path.resolve(process.argv[1])])
+      : app.setAsDefaultProtocolClient(DESKTOP_SCHEME)
+  if (!registered) console.warn(`Couldn't register ${DESKTOP_SCHEME}: links, so sign-in has to finish with the code from the page.`)
+}
+
 if (primary) {
   // macOS sends files from Finder and the Dock here, at launch before 'ready' too, so this is registered early
   app.on('open-file', (event, file) => {
@@ -599,16 +614,29 @@ if (primary) {
     if (isNotebookPath(file)) openFromOs(file)
   })
   // A second launch, with or without a file. Windows and Linux pass a double-clicked file on the command line,
+  // and a link on the app's scheme the same way
   app.on('second-instance', (_event, argv, workingDirectory) => {
+    const link = deepLinkFromArgv(argv)
+    if (link) return openLink(link)
     openFromOs(notebookFromArgv(argv, workingDirectory))
   })
   const launchFile = notebookFromArgv(process.argv, process.cwd())
   if (launchFile) opens.request(launchFile)
 
+  // macOS sends links here, at launch before 'ready' too
+  app.on('open-url', (event, url) => {
+    event.preventDefault()
+    void app.whenReady().then(() => openLink(url))
+  })
+  registerScheme()
+  const launchLink = deepLinkFromArgv(process.argv)
+  if (launchLink) void app.whenReady().then(() => openLink(launchLink))
+
   void app.whenReady().then(() => {
     registerIpc()
     buildMenu(sendMenu)
     createWindow()
+    watchCloud()
     watchUpdates()
     session.warmUp()
     app.on('activate', () => {
@@ -625,14 +653,10 @@ if (primary) {
   })
 
   // Not in before-quit: the close dialog can still cancel the quit, and the notebook would stay open with a dead kernel
-  let shuttingDown = false
-  app.on('will-quit', (event) => {
+  app.on('will-quit', () => {
     drafts.flush()
+    billing.close()
     updates.stop()
-    if (!shuttingDown) {
-      event.preventDefault()
-      shuttingDown = true
-      void session.shutdown().finally(() => app.quit())
-    }
+    void session.shutdown()
   })
 }

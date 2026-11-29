@@ -2,14 +2,14 @@ import { getImageProps } from 'next/image'
 import type { Cover } from '@/lib/blog'
 
 /**
- * A post's cover. The dark capture shows on a dark page, and only the one shown loads. By default it runs
- * across the sheet under a post's masthead, where it's the largest thing above the fold, so it loads first.
+ * A post's cover. The dark capture shows on a dark page, and only the one shown loads. By default it's the
+ * rounded image under a post's header, the largest thing above the fold, so it loads first.
  */
 export function CoverImage({
   cover,
-  sizes = '(min-width: 1200px) 1200px, 100vw',
+  sizes = '(min-width: 1280px) 1200px, 94vw',
   eager = true,
-  className = 'block border-b',
+  className = 'block overflow-hidden rounded-[20px] bg-(--s-tile)',
 }: {
   cover: Cover
   sizes?: string

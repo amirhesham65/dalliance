@@ -1,4 +1,4 @@
-import { redactSecrets } from '../secrets'
+import { GatewayError } from '@ai-sdk/gateway'
 import {
   APICallError,
   type LanguageModel,
@@ -8,21 +8,20 @@ import {
   parsePartialJson,
   stepCountIs,
 } from 'ai'
+import { REFUSAL_TYPE } from '@dalliance/shared/cloud'
 import type { ActivityItem, CellRunResult, RunCellRequest, RunEvent, RunStep } from '@dalliance/shared/ipc'
 import type { Output } from '@dalliance/shared/notebook'
 import type { Kernel } from '../kernel/kernel'
-import { appIdFromCode, appCellText } from '@dalliance/shared/apps'
-import { stepUsage } from './cost'
+import { generationIdOf, stepUsage } from './cost'
 import type { EventBus } from './events'
 import { clip, formatVariables } from './format'
 import { buildCellPrompt, buildSystemPrompt } from './prompt'
 import { buildProvenance, newTrail } from './provenance'
-import { type CellTools, type RunState, type ToolDeps, createCellTools } from './tools'
+import { type CellTools, type RunState, createCellTools } from './tools'
 import { type PrepareImage, outputText } from './images'
 import { listFiles } from './workspace'
 
 export interface HarnessDeps {
-  apps?: ToolDeps['apps']
   model: LanguageModel
   providerOptions?: ToolLoopAgentSettings['providerOptions']
   kernel: Kernel
@@ -52,9 +51,9 @@ export interface HarnessDeps {
   maxSteps?: number
 }
 
-const TOOL_NAMES = ['list_variables', 'explore', 'list_files', 'read_file', 'view_image', 'run_cell', 'list_apps', 'save_app', 'install_packages', 'ask_user', 'finish'] as const
+const TOOL_NAMES = ['list_variables', 'explore', 'list_files', 'read_file', 'view_image', 'run_cell', 'install_packages', 'ask_user', 'finish'] as const
 /** Tools whose input starts with a summary for the user, which becomes the step's label. */
-const SUMMARIZED = new Set(['explore', 'run_cell', 'save_app'])
+const SUMMARIZED = new Set(['explore', 'run_cell'])
 /** How much of a call's code an activity item keeps. The Code tab has the whole cell. */
 const MAX_ACTIVITY_CODE = 4000
 
@@ -66,10 +65,7 @@ export async function runCell(request: RunCellRequest, deps: HarnessDeps): Promi
 async function executeCell(request: RunCellRequest, deps: HarnessDeps): Promise<CellRunResult> {
   deps.emit({ type: 'status', text: 'Running' })
   deps.emit({ type: 'attempt', code: request.code })
-  const appId = appIdFromCode(request.code)
-  const result = appId
-    ? { ok: true, outputs: [{ type: 'text' as const, text: appCellText(appId) }], executionCount: null, durationMs: 0, assigned: [] }
-    : await deps.kernel.execute(request.code, { store: true, onOutput: (o) => deps.emit({ type: 'output', output: o }) })
+  const result = await deps.kernel.execute(request.code, { store: true, onOutput: (o) => deps.emit({ type: 'output', output: o }) })
   return {
     ok: result.ok,
     code: request.code,
@@ -102,7 +98,6 @@ async function generateCell(request: RunCellRequest, deps: HarnessDeps): Promise
   const [variables, files] = await Promise.all([deps.kernel.variables().catch(() => []), listFiles(deps.workspaceDir, 80)])
 
   const tools = createCellTools({
-    apps: deps.apps,
     cellId: request.cellId,
     kernel: deps.kernel,
     workspaceDir: deps.workspaceDir,
@@ -182,6 +177,7 @@ async function generateCell(request: RunCellRequest, deps: HarnessDeps): Promise
             modelId: part.response.modelId || deps.modelId || null,
             reasoning: reasoning.trim() || null,
             usage: stepUsage(usage),
+            generationId: generationIdOf(part.providerMetadata),
           }
           steps.push(record)
           await deps.bus.emit('step', {
@@ -271,19 +267,18 @@ async function generateCell(request: RunCellRequest, deps: HarnessDeps): Promise
 
   const last = state.lastRun
   const answeredInWords = state.finished != null && last == null
-  const succeeded = (last?.result.ok === true || answeredInWords) && (!state.appAttempted || state.appVerified === true)
-  const appBuildError = state.appAttempted && !state.appVerified ? state.appError ?? 'The app did not finish verification.' : undefined
+  const succeeded = last?.result.ok === true || answeredInWords
   if (!error && !succeeded) {
-    error = appBuildError ? `The app update failed. ${appBuildError}` : last
+    error = last
       ? `The code still failed after ${state.attempts} ${state.attempts === 1 ? 'try' : 'tries'}. The last attempt is in the Code tab.`
       : clip(text.trim(), 600) || 'The agent stopped without running any code.'
   }
 
   const code = answeredInWords ? '' : (last?.code ?? request.code)
-  const outputs = appBuildError ? [] : last?.result.outputs ?? []
+  const outputs = last?.result.outputs ?? []
   const interpretation = state.finished?.interpretation ?? null
   // If the model answered in text instead of calling finish, keep that answer
-  const answer = appBuildError ? null : state.finished?.answer ?? (succeeded && text.trim() ? clip(text.trim(), 1200) : null)
+  const answer = state.finished?.answer ?? (succeeded && text.trim() ? clip(text.trim(), 1200) : null)
   return {
     ok: error == null && succeeded,
     code,
@@ -291,12 +286,11 @@ async function generateCell(request: RunCellRequest, deps: HarnessDeps): Promise
     executionCount: last?.result.executionCount ?? null,
     durationMs: Date.now() - started,
     generated: true,
-    ...(appBuildError ? { appBuildError } : {}),
     interpretation,
     variables: created(last?.result.assigned ?? []),
     answer,
     // A model may still write some after being told not to
-    suggestions: deps.suggestNext === false || appBuildError ? [] : (state.finished?.suggestions ?? []),
+    suggestions: deps.suggestNext === false ? [] : (state.finished?.suggestions ?? []),
     activity: [...activity.values()],
     steps,
     provenance: buildProvenance({
@@ -323,10 +317,6 @@ export function describeCall(toolName: string, input: unknown): string {
   switch (toolName) {
     case 'list_variables':
       return 'Checking variables'
-    case 'list_apps':
-      return 'Checking project apps'
-    case 'save_app':
-      return summaryOf(i) ?? 'Building the app'
     case 'explore':
       return summaryOf(i) ?? 'Exploring the data'
     case 'list_files':
@@ -357,12 +347,6 @@ export function describeResult(toolName: string, output: unknown, input?: unknow
   if (text.startsWith('Blocked:')) return { detail: text, failed: true }
   const summarized = summaryOf((input ?? {}) as Record<string, unknown>) != null
   switch (toolName) {
-    case 'list_apps':
-      return { label: 'Checked project apps' }
-    case 'save_app':
-      return text.startsWith('App ') && text.includes('saved and verified.')
-        ? { label: 'Built and checked the app' }
-        : { label: 'App needs a fix', detail: firstLine(text), failed: true }
     case 'list_variables':
       return { label: 'Checked variables' }
     case 'list_files':
@@ -441,21 +425,43 @@ const errorMessage = (err: unknown): string => {
  */
 function statusOf(err: unknown): number | undefined {
   if (RetryError.isInstance(err)) return statusOf(err.lastError)
-  if (APICallError.isInstance(err)) return err.statusCode
+  if (APICallError.isInstance(err) || GatewayError.isInstance(err)) return err.statusCode
   const match = errorMessage(err).match(/\b(?:status(?: code)?|http(?:\/[\d.]+)?)[\s:=]*([1-5]\d\d)\b|\b([45]\d\d) (?:unauthorized|forbidden|not found|too many requests)\b/i)
   return match ? Number(match[1] ?? match[2]) : undefined
 }
 
 const NETWORK = /\b(?:fetch failed|cannot connect to api|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|network error)\b/i
 
+/**
+ * A refusal from Dalliance Cloud's proxy: signed out, out of credits, a model it doesn't offer. Its message is
+ * written for the user, so it's shown as is. The gateway provider wraps an error type it doesn't know, like the
+ * proxy's `dalliance_account`, in a generic error, so the proxy's own response is read from the cause.
+ */
+function accountRefusal(err: unknown): string | null {
+  for (let e: unknown = err, depth = 0; e != null && depth < 5; depth++) {
+    if (RetryError.isInstance(e)) e = e.lastError
+    if (APICallError.isInstance(e) && e.responseBody) {
+      try {
+        const body = JSON.parse(e.responseBody) as { error?: { type?: unknown; message?: unknown } }
+        if (body.error?.type === REFUSAL_TYPE && typeof body.error.message === 'string') return body.error.message
+      } catch {
+        // Not JSON, so not the proxy's
+      }
+    }
+    e = e instanceof Error ? e.cause : null
+  }
+  return null
+}
+
 export function friendlyError(err: unknown): string {
-  const message = redactSecrets(errorMessage(err))
+  const refusal = accountRefusal(err)
+  if (refusal) return refusal
+  const message = errorMessage(err)
   const detail = clip(message, 200)
   const status = statusOf(err)
   if (status === 401 || status === 403 || (status == null && /\b(?:unauthorized|authentication (?:error|failed))\b/i.test(message))) {
-    return 'The provider rejected the API key or access to this model. Check your key and model access in Settings > Models.'
+    return `Dalliance Cloud didn't accept your sign-in. Sign in again in Settings > Account. (${detail})`
   }
-  if (/insufficient_quota|credit balance|billing|quota exceeded/i.test(message)) return 'Your provider account has no available quota. Check billing and limits with your provider.'
   if (status === 429 || (status == null && /\brate[ -]limit/i.test(message))) return 'The model provider is rate limiting requests. Try again in a minute.'
   if ((status === 404 || (status == null && /\bnot found\b/i.test(message))) && /\bmodel\b/i.test(message)) return `The model wasn't found. Check the model name in Settings. (${detail})`
   if (status === 529 || /\boverloaded\b/i.test(message)) return 'The model provider is overloaded right now. Try again in a minute.'

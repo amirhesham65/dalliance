@@ -3,7 +3,6 @@ import type { PinChange } from '@dalliance/shared/ipc'
 import { type Pins, type PromptCell, newNoteCell, newPromptCell } from '@dalliance/shared/notebook'
 import { fakeApi, fakeSettings, provenance, result } from '@/test/fake-api'
 import { actions, setApi, useNotebook } from './notebook-store'
-import { appCellCode, appCellText } from '@dalliance/shared/apps'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const cell = (i: number) => useNotebook.getState().notebook.cells[i] as PromptCell
@@ -104,28 +103,13 @@ describe('running cells', () => {
   })
 
   it('keeps the cell unchanged and shows the message when nothing could run', async () => {
-    const { api } = fakeApi(() => result({ ok: false, outputs: [], executionCount: null, error: 'Add an provider API key in Settings to run prompts.' }))
+    const { api } = fakeApi(() => result({ ok: false, outputs: [], executionCount: null, error: 'Add an AI Gateway key in Settings to run prompts.' }))
     setApi(api)
     load(newPromptCell('Plot sales'))
     actions.run(cell(0).id)
     await flush()
     expect(cell(0)).toMatchObject({ code: '', state: 'idle' })
-    expect(useNotebook.getState().messages[cell(0).id]).toContain('provider API key')
-  })
-
-  it('clears an earlier app success when an update fails before any notebook code runs, and retries generation', async () => {
-    const appBuildError = 'Streamlit requires Python 3.11 or newer.'
-    const code = appCellCode('sales')
-    const { api, requests } = fakeApi(() => result({ ok: false, code, outputs: [], executionCount: null, appBuildError, error: appBuildError }))
-    setApi(api)
-    load({ ...newPromptCell('Create an app', code), state: 'done', answer: 'The app is ready.', outputs: [{ type: 'text', text: appCellText('sales') }] })
-    actions.regenerate(cell(0).id)
-    await flush()
-    expect(cell(0)).toMatchObject({ code, state: 'error', answer: null, outputs: [], generatedFrom: '' })
-    expect(useNotebook.getState().messages[cell(0).id]).toBe(appBuildError)
-    actions.run(cell(0).id)
-    await flush()
-    expect(requests[1].generate).toBe(true)
+    expect(useNotebook.getState().messages[cell(0).id]).toContain('AI Gateway key')
   })
 
   it('keeps a prompt edited during the run, and regenerates it next time', async () => {
@@ -486,12 +470,12 @@ describe('the environment view', () => {
 })
 
 describe('the model list', () => {
-  const catalogList = { models: [{ id: 'anthropic/claude-opus-5', name: 'Claude Opus 5', maker: 'Anthropic' }], error: null }
+  const cloudList = { models: [{ id: 'anthropic/claude-opus-5', name: 'Claude Opus 5', maker: 'Anthropic' }], error: null }
 
   function withModel(model: string) {
     const { api } = fakeApi(() => result())
     const updates: unknown[] = []
-    api.listModels = async () => catalogList
+    api.listModels = async () => cloudList
     api.updateSettings = async (update) => {
       updates.push(update)
       return { ...fakeSettings(), model: 'anthropic/claude-opus-5' }
@@ -501,13 +485,21 @@ describe('the model list', () => {
     return updates
   }
 
-  it('keeps custom model selections when they are absent from the catalog, including cached lists', async () => {
-    const updates = withModel('anthropic/claude-custom')
+  it("moves a saved model that Dalliance Cloud doesn't offer back to the default", async () => {
+    const updates = withModel('anthropic/claude-fable-5.1')
     await actions.loadModels()
+    expect(updates).toEqual([{ model: '' }])
+    expect(useNotebook.getState().settings?.model).toBe('anthropic/claude-opus-5')
+    expect(useNotebook.getState().notice?.text).toMatch(/claude-fable-5\.1 isn't offered on Dalliance Cloud/)
+  })
+
+  it('checks the saved model against a cached list too', async () => {
+    const updates = withModel('anthropic/claude-opus-5')
     await actions.loadModels()
-    expect(updates).toEqual([])
-    expect(useNotebook.getState().settings?.model).toBe('anthropic/claude-custom')
-    expect(useNotebook.getState().notice).toBeNull()
+    // The model changes to one the service doesn't offer after the list was cached
+    useNotebook.setState((s) => ({ settings: { ...s.settings!, model: 'anthropic/claude-fable-5.1' } }))
+    await actions.loadModels()
+    expect(updates).toEqual([{ model: '' }])
   })
 
   it('leaves an offered model alone', async () => {
@@ -520,7 +512,7 @@ describe('the model list', () => {
     const updates = withModel('anthropic/claude-fable-5.1')
     useNotebook.setState({ models: null })
     const { api } = fakeApi(() => result())
-    api.listModels = async () => ({ models: [], error: 'Could not load models.' })
+    api.listModels = async () => ({ models: [], error: 'Sign in to Dalliance.' })
     api.updateSettings = async (update) => {
       updates.push(update)
       return fakeSettings()
@@ -531,22 +523,51 @@ describe('the model list', () => {
   })
 })
 
-describe("the notebook's token usage", () => {
-  it('adds runs and titles, keeps the total through Clear, and resets for another notebook', async () => {
-    const { api } = fakeApi(() => result({ cost: { tokens: 1000 } }))
+describe("the notebook's costs", () => {
+  it('adds up runs and cell names, keeps the total through Clear, and starts again for another notebook', async () => {
+    const { api } = fakeApi(() => result({ cost: { generationIds: ['gen_1'], tokens: 1000 } }))
+    api.countCredits = async (ids) => (ids.includes('gen_1') ? 2 : 0.5)
     setApi(api)
     load(newPromptCell('What is x?'))
     actions.run(cell(0).id)
     await flush()
-    actions.applyRunEvent(cell(0).id, { type: 'title', title: 'X', prompt: 'What is x?', cost: { tokens: 40 } })
-    expect(useNotebook.getState().log[0].cost).toEqual({ tokens: 1000 })
-    expect(useNotebook.getState().spend).toEqual({ tokens: 1040 })
+    actions.applyRunEvent(cell(0).id, { type: 'title', title: 'X', prompt: 'What is x?', cost: { generationIds: ['gen_2'], tokens: 40 } })
+    await flush()
+
+    const { log, spend } = useNotebook.getState()
+    expect(log[0].cost).toEqual({ credits: 2, tokens: 1000, counting: false })
+    expect(spend).toEqual({ credits: 2.5, uncountedTokens: 0, counting: 0 })
     actions.clearLog()
-    expect(useNotebook.getState().spend.tokens).toBe(1040)
-    actions.applyRunEvent('no-such-cell', { type: 'title', title: 'Ghost', prompt: 'a', cost: { tokens: 10 } })
-    expect(useNotebook.getState().spend.tokens).toBe(1040)
+    expect(useNotebook.getState().spend.credits).toBe(2.5)
+    // A cell name for a cell that isn't there counts for nothing
+    actions.applyRunEvent('no-such-cell', { type: 'title', title: 'Ghost', prompt: 'a', cost: { generationIds: ['gen_3'], tokens: 10 } })
+    await flush()
+    expect(useNotebook.getState().spend.credits).toBe(2.5)
+
     load(newPromptCell('Another'))
-    expect(useNotebook.getState().spend).toEqual({ tokens: 0 })
+    expect(useNotebook.getState().spend).toEqual({ credits: 0, uncountedTokens: 0, counting: 0 })
+  })
+
+  it("drops credits that arrive after the notebook changed, and shows tokens for credits that never came", async () => {
+    let arrive!: (credits: number | null) => void
+    const { api } = fakeApi(() => result({ cost: { generationIds: ['gen_1'], tokens: 700 } }))
+    api.countCredits = () => new Promise((resolve) => (arrive = resolve))
+    setApi(api)
+    load(newPromptCell('What is x?'))
+    actions.run(cell(0).id)
+    await flush()
+    expect(useNotebook.getState().spend.counting).toBe(1)
+    arrive(null)
+    await flush()
+    expect(useNotebook.getState().spend).toEqual({ credits: 0, uncountedTokens: 700, counting: 0 })
+    expect(useNotebook.getState().log[0].cost).toEqual({ credits: null, tokens: 700, counting: false })
+
+    actions.run(cell(0).id)
+    await flush()
+    load(newPromptCell('Another'))
+    arrive(3)
+    await flush()
+    expect(useNotebook.getState().spend).toEqual({ credits: 0, uncountedTokens: 0, counting: 0 })
   })
 })
 

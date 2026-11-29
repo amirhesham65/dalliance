@@ -1,8 +1,6 @@
 @import "@dalliance/brand/theme.css";
-@import "../vendor/transitions/ui-generation.css";
-@import "../vendor/transitions/text-image-generation.css";
 
-/* The Dalliance site. The palette, theme and base styles come from @dalliance/brand */
+/* The Dalliance site. Tailwind and the brand theme come from @dalliance/brand; the site's own palette is further down */
 
 /* The live demo in the hero draws the app itself, so it takes the app's palette from apps/desktop/src/index.css,
    light and dark, rather than the site's. Change both together. */
@@ -28,6 +26,14 @@
   --a-code-f: #2b64b3;
   --a-shadow: 0 1px 2px rgb(20 20 15 / 0.04), 0 0 0 0.5px rgb(20 20 15 / 0.06);
   --a-pop-shadow: 0 0 0 1px rgb(20 20 15 / 0.08), 0 8px 24px -6px rgb(20 20 15 / 0.18);
+  /* The demo's charts, from CHART_THEMES in packages/shared/src/chart-theme.ts, which the app's kernel draws with */
+  --chart-bg: #ffffff;
+  --chart-fg: #1d1d1b;
+  --chart-muted: #6b6a65;
+  --chart-edge: #c9c8c2;
+  --chart-grid: #e7e6e2;
+  --chart-1: #2b8a8a;
+  --chart-2: #d0561b;
 }
 @media (prefers-color-scheme: dark) {
   .demo {
@@ -52,6 +58,13 @@
     --a-code-f: #7ab8f5;
     --a-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5);
     --a-pop-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 28px -6px rgb(0 0 0 / 0.6);
+    --chart-bg: #1a1a19;
+    --chart-fg: #ecebe7;
+    --chart-muted: #a3a29c;
+    --chart-edge: #55554f;
+    --chart-grid: #2b2b29;
+    --chart-1: #5fb3b3;
+    --chart-2: #e8793b;
   }
 }
 
@@ -72,11 +85,113 @@
 @keyframes demo-rise { from { opacity: 0; transform: translateY(2px); } }
 @keyframes demo-glow { 50% { background: color-mix(in srgb, var(--a-ink) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-ink) 16%, transparent); } }
 
+/* The site: a quiet grey canvas, Manrope for text, Geist Serif for headings, rounded tiles and black pill buttons.
+   These tokens drive every page. The app mockups take the app's own palette from .demo above instead. The brand
+   theme's paper, ink and hairline tokens still exist (the cloud site uses them), but nothing here reads them. */
+:root {
+  --s-canvas: #f9f9f9;
+  --s-tile: #eeeeee;
+  --s-card: #ffffff;
+  --s-ink: #1a1a1a;
+  --s-soft: #3d3d3d;
+  --s-muted: #7d7d7d;
+  --s-faint: #b8b8b8;
+  --s-line: #e4e4e4;
+  --s-btn: #1a1a1a;
+  --s-btn-hover: #383838;
+  --s-btn-fg: #f9f9f9;
+  --s-stage: #e6e6e6;
+  --s-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -10px rgb(0 0 0 / 0.12);
+  /* The demo's app window: contact, near and ambient shadow, plus a ring so the edge stays crisp */
+  --s-frame-shadow: 0 0 0 1px rgb(20 20 15 / 0.1), 0 1px 2px rgb(20 20 15 / 0.06), 0 6px 16px -4px rgb(20 20 15 / 0.1), 0 20px 44px -12px rgb(20 20 15 / 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --s-canvas: #111111;
+    --s-tile: #1c1c1c;
+    --s-card: #242424;
+    --s-ink: #ededed;
+    --s-soft: #cfcfcf;
+    --s-muted: #8d8d8d;
+    --s-faint: #4a4a4a;
+    --s-line: #2a2a2a;
+    --s-btn: #ededed;
+    --s-btn-hover: #d4d4d4;
+    --s-btn-fg: #111111;
+    --s-stage: #2c2c2c;
+    --s-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px -10px rgb(0 0 0 / 0.6);
+    --s-frame-shadow: 0 0 0 1px rgb(236 235 231 / 0.1), 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 16px -4px rgb(0 0 0 / 0.45), 0 24px 52px -12px rgb(0 0 0 / 0.6);
+  }
+}
+@layer base {
+  * { border-color: var(--s-line); }
+  html { background: var(--s-canvas); }
+  body {
+    background: var(--s-canvas);
+    color: var(--s-ink);
+    font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: normal;
+  }
+  a { text-decoration: none; }
+}
+
 /* The Sources list at the end of a blog post. remark-gfm builds the section and its heading from [^1]
    footnotes without a place in the source, so MDX doesn't hand them to mdx-components.tsx. The list and
    paragraphs inside are mapped as usual. */
 [data-footnotes] {
-  @apply mt-14 border-t pt-8 text-[14px];
-  & > h2 { @apply mb-4 text-[12px] leading-[1.3] font-medium tracking-[0.08em] text-ink-subtle uppercase; }
-  & [data-footnote-backref] { @apply ml-1 text-ink-faint no-underline hover:text-ink; }
+  margin-top: 3.5rem;
+  border-top: 1px solid var(--s-line);
+  padding-top: 2rem;
+  font-size: 14px;
+  color: var(--s-muted);
+  & > h2 { margin-bottom: 1rem; font-size: 12px; line-height: 1.3; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--s-muted); }
+  & [data-footnote-backref] { margin-left: 0.25rem; color: var(--s-faint); &:hover { color: var(--s-ink); } }
 }
+
+/* The dotted ground under the closing call to action */
+.site-dots { background-image: radial-gradient(var(--s-faint) 1px, transparent 1.3px); background-size: 28px 28px; background-position: 14px 14px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The hero's mark builds itself: each square grows in from its own centre, a strong ease-out with no overshoot */
+  .site-assemble { transform-box: fill-box; transform-origin: center; animation: site-assemble 320ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+
+  /* The rest of the hero follows it: each headline line rises a little as its blur clears, everything else fades in */
+  .site-rise { animation: site-rise 650ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .site-fade { animation: site-fade 500ms ease-out backwards; }
+
+  /* The example prompts drift sideways; the list is rendered twice so -50% lands on the same frame */
+  .site-marquee { animation: site-marquee 70s linear infinite; }
+  .site-marquee:hover, .site-marquee:focus-within { animation-play-state: paused; }
+
+  /* The statement, where the browser supports scroll timelines: its cards drift past at their own depth, the second
+     sentence inks in a word at a time as it nears the middle, then the first drifts up and fades as it leaves */
+  @supports (animation-timeline: view()) {
+    .site-float { animation: site-float linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    .site-ink { animation: site-ink linear both; animation-timeline: view(); animation-range: cover calc(24% + var(--i) * 2%) cover calc(32% + var(--i) * 2%); }
+    .site-away { animation: site-away linear both; animation-timeline: view(); animation-range: cover 56% cover 80%; }
+
+    /* The closing mark, on each mark's own timeline as it crosses the screen: each square's cluster lands along the
+       diagonal, starting once about two thirds of the mark is in view, then its crosses turn into dots. --d is the
+       square's step along the diagonal, 1 to 9 */
+    .site-mark { view-timeline-name: --site-mark; }
+    .site-cluster, .site-cross, .site-settle { transform-box: fill-box; transform-origin: center; }
+    .site-cluster { animation: site-cluster linear both; animation-timeline: --site-mark; animation-range: cover calc(15% + var(--d) * 3%) cover calc(25% + var(--d) * 3%); }
+    .site-cross { animation: site-cross linear both; animation-timeline: --site-mark; animation-range: cover calc(28% + var(--d) * 3%) cover calc(38% + var(--d) * 3%); }
+    .site-settle { animation: site-settle linear both; animation-timeline: --site-mark; animation-range: cover calc(28% + var(--d) * 3%) cover calc(38% + var(--d) * 3%); }
+  }
+}
+@keyframes site-marquee { to { transform: translateX(-50%); } }
+@keyframes site-assemble { from { opacity: 0; transform: scale(0.35); } }
+@keyframes site-rise { from { opacity: 0; translate: 0 8px; filter: blur(4px); } }
+@keyframes site-fade { from { opacity: 0; } }
+@keyframes site-float {
+  from { translate: 0 var(--s-dy, 140px); rotate: var(--s-r0, 0deg); }
+  to { translate: 0 calc(var(--s-dy, 140px) * -1); rotate: var(--s-r1, 0deg); }
+}
+@keyframes site-ink { from { color: var(--s-faint); } }
+@keyframes site-cluster { from { opacity: 0; scale: 0.6; } }
+@keyframes site-cross { to { opacity: 0; rotate: 45deg; scale: 0.3; } }
+@keyframes site-settle { from { opacity: 0; scale: 0.3; } to { opacity: 1; scale: 1; } }
+/* A cross's dot only shows once it has settled, so without the animation the mark keeps its crosses */
+.site-settle { opacity: 0; }
+@keyframes site-away { to { opacity: 0; translate: 0 -0.4em; filter: blur(3px); } }

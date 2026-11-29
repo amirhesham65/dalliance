@@ -19,17 +19,14 @@ import { useMediaQuery } from '@/hooks/use-media-query'
 import { useDefaultLayout } from 'react-resizable-panels'
 import type { MenuAction } from '@dalliance/shared/ipc'
 import { PANE_ORDER, actions, getApi, useNotebook, welcomeNotebook } from '@/store/notebook-store'
-import { providerOf } from '@dalliance/shared/models'
+import { signedIn } from '@/lib/cloud'
 import { saveNotebook, startAutoSave } from '@/store/notebook-save'
-import { appActions, useApps } from '@/store/apps-store'
-import { AppLifecycle } from '@/components/apps/AppLifecycle'
-import { AppShell } from '@/components/apps/AppShell'
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(() => readStored('dalliance-sidebar') !== 'closed')
   const [dismissedBanner, setDismissedBanner] = useState<string | null>(null)
   const settings = useNotebook((s) => s.settings)
-  const providerKeys = useNotebook((s) => s.providerKeys)
+  const account = useNotebook((s) => s.account)
   const python = useNotebook((s) => s.python)
   const kernel = useNotebook((s) => s.kernel)
   const path = useNotebook((s) => s.path)
@@ -39,11 +36,6 @@ export default function App() {
   const api = getApi()
 
   useEffect(() => startAutoSave(), [api])
-
-  useEffect(() => {
-    const folder = path ? path.replace(/[\\/][^\\/]*$/, '') : kernel.cwd
-    appActions.workspace(folder)
-  }, [api, path, kernel.cwd])
 
   const handleMenu = useCallback(
     async (action: MenuAction) => {
@@ -128,13 +120,14 @@ export default function App() {
     void api.getSettings().then((settings) => useNotebook.setState({ settings }))
     void api.pythonState().then((python) => useNotebook.setState({ python }))
     void api.kernelState().then((kernel) => useNotebook.setState({ kernel }))
-    void api.getProviderKeys().then((providerKeys) => useNotebook.setState({ providerKeys })).catch(() => actions.notify('Could not read API key status. Open Settings > Models.'))
+    void api.getAccount().then((account) => useNotebook.setState({ account }))
+    void api.getBilling().then((billing) => useNotebook.setState({ billing }))
     // Null only means none found yet, so it never replaces one the event below brought in first
     void api.getUpdate().then((update) => update && useNotebook.setState({ update }))
     void actions.loadBrief()
-    void appActions.refresh()
     const offs = [
-      api.onAppsChanged(() => appActions.scheduleRefresh()),
+      api.onAccount((account) => useNotebook.setState({ account })),
+      api.onBilling((billing) => useNotebook.setState({ billing })),
       api.onUpdate((update) => useNotebook.setState({ update })),
       api.onRunEvent((cellId, event) => actions.applyRunEvent(cellId, event)),
       api.onKernelState((kernel) => useNotebook.setState({ kernel })),
@@ -152,7 +145,7 @@ export default function App() {
 
   useEffect(() => writeStored('dalliance-sidebar', sidebarOpen ? 'open' : 'closed'), [sidebarOpen])
 
-  // Cmd+1 to Cmd+7 toggle the side panes, opening the overview first if it's hidden
+  // Cmd+1 to Cmd+6 toggle the side panes, opening the overview first if it's hidden
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
@@ -169,11 +162,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [sidebarOpen])
 
-  const provider = settings ? providerOf(settings.model) : null
-  const needsKey = settings != null && providerKeys != null && (!provider || !providerKeys.configured[provider])
+  const needsSignIn = settings != null && !signedIn(account)
   const needsPython = python != null && (!python.python || python.missingPackages.length > 0)
-  const banner = needsKey
-    ? 'Add your provider API key in Settings to generate cells.'
+  const banner = needsSignIn
+    ? 'Sign in to Dalliance to run prompts.'
     : needsPython
       ? !python?.python
         ? 'Python is not set up yet.'
@@ -199,7 +191,7 @@ export default function App() {
                 {banner && banner !== dismissedBanner && (
                   <div className="mx-2 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-background py-2 pr-2 pl-4 text-[13px] shadow-pane">
                     <span className="text-muted-foreground">{banner}</span>
-                    <Button size="xs" variant="secondary" onClick={() => actions.openSettings(needsKey ? 'models' : 'python')}>
+                    <Button size="xs" variant="secondary" onClick={() => actions.openSettings(needsSignIn ? 'account' : 'python')}>
                       Open Settings
                     </Button>
                     <IconButton label="Dismiss notice" size="icon-xs" className="ml-auto" onClick={() => setDismissedBanner(banner)}>
@@ -215,7 +207,6 @@ export default function App() {
           {settingsPage && <SettingsScreen />}
         </div>
       </SidebarProvider>
-      <AppLifecycle />
       <NewProjectDialog />
       <NoticeToast />
     </TooltipProvider>
@@ -277,7 +268,6 @@ const NARROW_WINDOW = '(max-width: 1199px)'
 function Workspace() {
   const { open, openMobile, isMobile } = useSidebar()
   const pane = useNotebook((s) => s.pane)
-  const showingApp = useApps((s) => s.showing)
   const narrow = useMediaQuery(NARROW_WINDOW)
   const visible = isMobile ? openMobile : open
   const docked = visible && pane != null && !narrow
@@ -306,8 +296,7 @@ function Workspace() {
             </>
           )}
           <ResizablePanel id="notebook" minSize={360} className="flex">
-            <div hidden={showingApp} className={showingApp ? 'hidden' : 'flex min-h-0 min-w-0 flex-1'}><NotebookView /></div>
-            <AppShell />
+            <NotebookView />
           </ResizablePanel>
         </ResizablePanelGroup>
         {visible && pane != null && narrow && <PaneOverlay />}
@@ -422,7 +411,6 @@ function useCommandMode() {
       const target = e.target as HTMLElement
       if (e.defaultPrevented) return
       if (useNotebook.getState().screen !== 'notebook' || useNotebook.getState().settingsPage) return
-      if (useApps.getState().showing) return
       if (target !== document.body && target !== document.documentElement && !target.closest('[data-command-scope]')) return
       if (target.closest(`${TEXT_FIELD}, [role="dialog"], [role="alertdialog"], [role="listbox"]`)) return
       if (target.closest('button, a, summary, [role="tab"]') && (e.key === 'Enter' || e.key === ' ')) return
