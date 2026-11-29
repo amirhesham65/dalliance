@@ -42,7 +42,7 @@ export function Platforms({ from, className = '' }: { from: string; className?: 
       <a className={link} href={`/download?from=${from}&os=windows&arch=arm64`}>
         Arm
       </a>
-      ). Python comes with it.
+      ).
     </p>
   )
 }
