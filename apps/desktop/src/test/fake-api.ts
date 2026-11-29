@@ -115,6 +115,7 @@ export const ON_PLAN: BillingView = {
   subscription: { key: 'pro', name: 'Pro', status: 'active', price: '$20 / month', currentPeriodEnd: '2026-11-01T00:00:00.000Z', cancelAtPeriodEnd: false },
   usage: { spentCredits: 120, planCredits: 2000 },
   starter: { state: 'available', credits: 100, spentCredits: 0 },
+  labPack: null,
   loading: false,
   checkingOut: false,
   error: null,

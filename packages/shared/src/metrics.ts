@@ -60,6 +60,20 @@ export type Metrics = {
   spend: SpendMetrics
   /** Sign-ups, first calls and paid conversions within the range, by where the account came from. */
   sources: SourceMetrics[]
+  /** Lab Pack seats running now, by end date. */
+  labSeats: LabSeatMetrics[]
+}
+
+/** A running Lab Pack seat and its current month, by user id only. */
+export type LabSeatMetrics = {
+  userId: string
+  label: string
+  /** ISO. */
+  startsAt: string
+  endsAt: string
+  /** This month's credits used, and what the month holds with carry-over. */
+  spentCredits: number
+  availableCredits: number
 }
 
 /** A count in a labelled bucket, for a distribution. */
@@ -87,6 +101,9 @@ export type FunnelMetrics = {
   starterToPro: number
   monthlyToAnnual: number
   annualToMonthly: number
+  /** Lab Pack seats granted and revoked within the range. */
+  labPacksGranted: number
+  labPacksRevoked: number
 }
 
 /** Model spend per account within the range, by user id only. */

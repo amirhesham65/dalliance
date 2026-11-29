@@ -131,6 +131,30 @@ An account that doesn't qualify gets a 402: "This account can't get free credits
 
 A Pro account never claims a grant while it's paying, and once it has had a subscription it can't claim one at all, so cancelling Pro doesn't unlock fresh free credits.
 
+## Lab Pack seats
+
+A lab or org buys seats outside the app, on one invoice, and each member's account gets a seat by hand. A seat is a `grants` row with `kind: 'lab_pack'`: its label (the lab or org), the credits each month holds, the rollover cap, and when it starts, ends, and was revoked if it was. It isn't a Polar product.
+
+**Granting and revoking** are internal mutations in `grants.ts`, so only someone with the deployment's admin key can run them, from `packages/backend`:
+
+```bash
+npx convex run grants:grantLabPack '{"email":"ada@lab.example","label":"Lovelace Lab"}'
+npx convex run grants:grantLabPack '{"email":"ada@lab.example","label":"Lovelace Lab","monthlyCredits":1000,"rolloverCapCredits":2000,"startsAt":"2027-01-01","endsAt":"2027-12-31"}'
+npx convex run grants:revokeLabPack '{"email":"ada@lab.example"}'
+```
+
+`seatTerms()` checks the inputs strictly: a real email address; a label of 1 to 80 characters; `monthlyCredits` a whole number from 1 to 100,000, 1,000 unless given; `rolloverCapCredits` a whole number at least `monthlyCredits`, 2,000 unless given; `startsAt` and `endsAt` ISO dates, now and twelve calendar months later unless given, with the end after the start, not in the past, and at most twelve months from the start (renew with a new seat). The grant is refused when there's no account for the email yet ("They must sign in to Dalliance once first"), when the account has an active or trialing Polar subscription ("They must cancel it first, and it must end"), or when another seat overlaps. Revoking sets `revokedAt` on the running or upcoming seat, so its credits stop at once. Both write a `funnelEvents` row, `lab_pack_granted` or `lab_pack_revoked`, with the label in `from`.
+
+**While a seat runs** (started, not ended, not revoked):
+
+1. The effective plan is `pro`: every model, Opus included. `/gateway/authorize` and `planOf` say so.
+2. Credits come from the seat, on the same twelve monthly UTC windows and capped carry as Pro Annual, anchored on the seat's start, with the seat's own allowance and cap (`seatWindow()`, reusing `windows.ts`). Its `spend` rows are keyed `lab:<grant id>:<window start>`, so they never mix with Starter's or a subscription's, and a later seat starts fresh.
+3. Starter waits untouched: no Starter credits are spent and none are claimed. When the seat ends or is revoked, the account falls back as normal, to a paid Polar plan or what's left of Starter.
+4. The seat is checked before Polar. Granting refuses a paying account and checkout refuses while a seat runs, so both shouldn't exist together; if they did, say through the customer portal, the seat's credits are spent first and the subscription's wait.
+5. `billing:checkout` refuses with "Your account has a <label> Lab Pack seat until <date>, which already includes Pro. Plans can't be bought while it runs", so there's never a second plan to spend from.
+
+A seat doesn't make an account a past payer for Starter: only a Polar subscription does. `billing:status` returns `labPack` (label, start, end and cap) with `usage` holding this month's credits, carry and reset, and Settings > Plan shows "Lab Pack: <label>" with no buttons to buy or switch.
+
 ## Models on each plan
 
 Pro runs every model the proxy offers. Starter runs the default model, `anthropic/claude-sonnet-5.5` (`DEFAULT_MODEL` in `packages/shared/src/cloud.ts`), and any offered model whose base input **and** output prices per token are both at or below the default's. `starterAllows()` in `apps/cloud/src/lib/plans.ts` holds the rule:

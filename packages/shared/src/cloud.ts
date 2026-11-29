@@ -95,6 +95,16 @@ export interface StarterView {
   spentCredits: number
 }
 
+/** A running Lab Pack seat, granted by hand for a lab or org. It runs as Pro, on monthly windows from its start. */
+export interface LabPackView {
+  label: string
+  /** ISO. `endsAt` is the earlier of its end and when it was revoked. */
+  startsAt: string
+  endsAt: string
+  /** The most credits a month can hold with what carried in. */
+  rolloverCap: number
+}
+
 /** `billing:status`: null when signed out, `subscription: null` without a plan. */
 export interface BillingStatus {
   /** What model calls run on now. */
@@ -103,6 +113,8 @@ export interface BillingStatus {
   /** The effective plan's credits: this period's on Pro, the Starter grant's on Starter. Null when there are none. */
   usage: PlanUsage | null
   starter: StarterView
+  /** The running Lab Pack seat, which `plan` and `usage` then follow. Null without one. */
+  labPack: LabPackView | null
 }
 
 /** `GET /api/ai/access` on the cloud site: the caller's effective plan, and the offered models it can't run. */

@@ -1,8 +1,10 @@
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
+import { components } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
-import { type QueryCtx, internalMutation } from './_generated/server'
+import { type MutationCtx, type QueryCtx, internalMutation, internalQuery } from './_generated/server'
 import { polar } from './billing'
 import { DISPOSABLE_DOMAINS } from './disposableDomains'
+import { addMonths } from './windows'
 
 // Starter: free credits once per person, with no card. A grant is issued on the account's first model call, when
 // the cloud site's model proxy passes the caller's real IP along. See docs/billing.md#starter
@@ -218,5 +220,144 @@ export const claimStarter = internalMutation({
     if (reason || !emailKey || !ipHash) return { granted: false, reason: reason ?? 'no_ip' }
     await ctx.db.insert('grants', { userId, kind: 'starter', credits, emailKey, ipHash, createdAt: now })
     return { granted: true }
+  },
+})
+
+// Lab Pack seats: a lab or org buys seats on one invoice, and each member's account is granted one by hand.
+// See docs/billing.md#lab-pack-seats
+
+/** A seat's defaults, in credits: a month's allowance and the most a month can hold with what carried in. */
+export const LAB_PACK_MONTHLY = 1000
+export const LAB_PACK_CAP = 2000
+
+export type LabSeat = Doc<'grants'> & { kind: 'lab_pack'; label: string; capCredits: number; startsAt: number; endsAt: number }
+
+const isSeat = (g: Doc<'grants'>): g is LabSeat => g.kind === 'lab_pack' && g.startsAt != null && g.endsAt != null && g.label != null && g.capCredits != null
+
+/** When a seat stops counting: its end, or when it was revoked, whichever is first. */
+export const seatEnd = (seat: LabSeat) => Math.min(seat.endsAt, seat.revokedAt ?? Infinity)
+
+/** True while a seat runs: started, not ended, not revoked. */
+export const seatActive = (seat: LabSeat, now: number) => seat.startsAt <= now && now < seatEnd(seat)
+
+/** Every Lab Pack seat the user has had. */
+export async function labSeats(ctx: QueryCtx, userId: string): Promise<LabSeat[]> {
+  const rows = await ctx.db
+    .query('grants')
+    .withIndex('by_user', (q) => q.eq('userId', userId).eq('kind', 'lab_pack'))
+    .collect()
+  return rows.filter(isSeat)
+}
+
+/** The user's running Lab Pack seat, or null. */
+export async function activeSeat(ctx: QueryCtx, userId: string, now = Date.now()): Promise<LabSeat | null> {
+  return (await labSeats(ctx, userId)).find((seat) => seatActive(seat, now)) ?? null
+}
+
+/** The running seat's label and end, for actions, which can't read the database. Null without one. */
+export const runningSeat = internalQuery({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }): Promise<{ label: string; endsAt: number } | null> => {
+    const seat = await activeSeat(ctx, userId)
+    return seat && { label: seat.label, endsAt: seatEnd(seat) }
+  },
+})
+
+/** A seat's inputs, checked strictly. Pure, so every rule is tested. Throws a ConvexError naming what's wrong. */
+export function seatTerms(
+  input: { email: string; label: string; monthlyCredits?: number; rolloverCapCredits?: number; startsAt?: string; endsAt?: string },
+  now: number,
+) {
+  const email = input.email.trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ConvexError(`"${input.email}" isn't an email address.`)
+  const label = input.label.trim()
+  if (!label || label.length > 80) throw new ConvexError('The label must be 1 to 80 characters, like the lab or org the seat is for.')
+  const credits = input.monthlyCredits ?? LAB_PACK_MONTHLY
+  if (!Number.isInteger(credits) || credits < 1 || credits > 100_000) throw new ConvexError('monthlyCredits must be a whole number from 1 to 100,000.')
+  const cap = input.rolloverCapCredits ?? Math.max(LAB_PACK_CAP, credits)
+  if (!Number.isInteger(cap) || cap < credits || cap > 1_000_000) throw new ConvexError('rolloverCapCredits must be a whole number, at least monthlyCredits.')
+  const time = (value: string | undefined, name: string) => {
+    if (value === undefined) return undefined
+    const ms = Date.parse(value)
+    if (!/^\d{4}-\d{2}-\d{2}/.test(value) || Number.isNaN(ms)) throw new ConvexError(`${name} must be an ISO date like 2026-12-01 or 2026-12-01T00:00:00Z.`)
+    return ms
+  }
+  const startsAt = time(input.startsAt, 'startsAt') ?? now
+  const latest = Date.parse(addMonths(new Date(startsAt).toISOString(), 12))
+  const endsAt = time(input.endsAt, 'endsAt') ?? latest
+  if (endsAt <= startsAt) throw new ConvexError('endsAt must be after startsAt.')
+  // The seat's monthly windows cover one year from its start, like Pro Annual. A longer seat is a second grant
+  if (endsAt > latest) throw new ConvexError('A seat runs for at most 12 months from startsAt. Grant a new seat to renew.')
+  if (endsAt <= now) throw new ConvexError('endsAt is in the past.')
+  return { email, label, credits, cap, startsAt, endsAt }
+}
+
+/** The account for an email address, from Better Auth. */
+async function accountFor(ctx: MutationCtx, email: string): Promise<{ _id: string; email: string } | null> {
+  return ctx.runQuery(components.betterAuth.adapter.findOne, { model: 'user', where: [{ field: 'email', value: email }] })
+}
+
+/**
+ * Grants a Lab Pack seat to an existing account. Admin only: internal, so only `npx convex run` or the dashboard can
+ * call it. While the seat runs the account is on Pro with every model, on monthly windows from the seat's start
+ * with capped carry-over. Refused when the account doesn't exist yet, already pays through Polar, or has a seat
+ * that overlaps.
+ *
+ *   npx convex run grants:grantLabPack '{"email":"ada@lab.example","label":"Lovelace Lab"}'
+ */
+export const grantLabPack = internalMutation({
+  args: {
+    email: v.string(),
+    label: v.string(),
+    monthlyCredits: v.optional(v.number()),
+    rolloverCapCredits: v.optional(v.number()),
+    startsAt: v.optional(v.string()),
+    endsAt: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now()
+    const terms = seatTerms(args, now)
+    const user = await accountFor(ctx, terms.email)
+    if (!user) throw new ConvexError(`There's no Dalliance account for ${terms.email} yet. They must sign in to Dalliance once first, then grant the seat.`)
+    const sub = await polar.getCurrentSubscription(ctx, { userId: user._id })
+    if (sub?.status === 'active' || sub?.status === 'trialing')
+      throw new ConvexError(`${terms.email} has an individual ${sub.product.name} subscription. They must cancel it first, and it must end, before they get a Lab Pack seat.`)
+    const overlap = (await labSeats(ctx, user._id)).find((seat) => terms.startsAt < seatEnd(seat) && seat.startsAt < terms.endsAt)
+    if (overlap) throw new ConvexError(`${terms.email} already has a Lab Pack seat ("${overlap.label}") until ${new Date(seatEnd(overlap)).toISOString()}. Revoke it first.`)
+    const emailKey = normalizeEmail(terms.email) ?? terms.email
+    const grantId = await ctx.db.insert('grants', {
+      userId: user._id,
+      kind: 'lab_pack',
+      credits: terms.credits,
+      capCredits: terms.cap,
+      emailKey,
+      label: terms.label,
+      startsAt: terms.startsAt,
+      endsAt: terms.endsAt,
+      createdAt: now,
+    })
+    await ctx.db.insert('funnelEvents', { kind: 'lab_pack_granted', userId: user._id, plan: 'lab_pack', from: terms.label, at: now })
+    return { grantId, userId: user._id, label: terms.label, startsAt: new Date(terms.startsAt).toISOString(), endsAt: new Date(terms.endsAt).toISOString() }
+  },
+})
+
+/**
+ * Ends an account's running or upcoming Lab Pack seat now. Its credits stop at once, and the account falls back to
+ * whatever else it has: a Polar plan, or what's left of Starter.
+ *
+ *   npx convex run grants:revokeLabPack '{"email":"ada@lab.example"}'
+ */
+export const revokeLabPack = internalMutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    const now = Date.now()
+    const address = email.trim().toLowerCase()
+    const user = await accountFor(ctx, address)
+    if (!user) throw new ConvexError(`There's no Dalliance account for ${address}.`)
+    const seat = (await labSeats(ctx, user._id)).find((s) => now < seatEnd(s))
+    if (!seat) throw new ConvexError(`${address} has no running or upcoming Lab Pack seat.`)
+    await ctx.db.patch(seat._id, { revokedAt: now })
+    await ctx.db.insert('funnelEvents', { kind: 'lab_pack_revoked', userId: user._id, plan: 'lab_pack', from: seat.label, at: now })
+    return { grantId: seat._id, userId: user._id, endedAt: new Date(now).toISOString() }
   },
 })

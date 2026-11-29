@@ -24,7 +24,7 @@ There's a free tier, Starter: 100 credits once, with no card, on models priced l
 | 4 | Scheduled runs | Rerun a notebook on a schedule and send the results by email or Slack | Cloud kernels, stored data source credentials |
 | 5 | Cloud kernels | Python on our servers: bigger machines, GPUs, jobs that keep going when the laptop sleeps. Billed in credits | A sandboxed runtime per user |
 | 6 | Background agent | "Analyze this and write it up" runs remotely while the app is closed, and leaves a finished notebook | Cloud kernels, hosted models |
-| 7 | Teams | Shared workspaces, a shared brief per team, pooled credits, one invoice, SSO later | Organizations in Better Auth, team plans in Polar |
+| 7 | Teams | Shared workspaces, a shared brief per team, pooled credits, one invoice, SSO later. Lab Pack seats are the manual first step: Pro seats granted by hand on one invoice, see [billing.md](billing.md#lab-pack-seats) | Organizations in Better Auth, team plans in Polar |
 | 8 | Live collaboration | Two people in one notebook, with cursors and comments | Sync, plus merging edits to cells and outputs |
 
 Why this order:

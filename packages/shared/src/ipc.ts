@@ -1,4 +1,4 @@
-import type { EffectivePlan, PlanKey, PlanOption, PlanUsage, StarterView, SubscriptionView } from './cloud'
+import type { EffectivePlan, LabPackView, PlanKey, PlanOption, PlanUsage, StarterView, SubscriptionView } from './cloud'
 import type { Correction, CreatedVariable, Notebook, Output, Pins, Provenance } from './notebook'
 
 /** One line in a cell's activity log: what the agent did while writing the cell. */
@@ -325,6 +325,8 @@ export interface BillingView {
   usage: PlanUsage | null
   /** The one-time Starter credits. Null when signed out or not known yet. */
   starter: StarterView | null
+  /** A running Lab Pack seat, which `plan` and `usage` then follow. Null without one, signed out, or not known yet. */
+  labPack: LabPackView | null
   /** True until the first answer from Dalliance Cloud. */
   loading: boolean
   /** True once checkout opened in the browser, until a plan arrives. */

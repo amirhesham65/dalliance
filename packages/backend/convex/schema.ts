@@ -30,16 +30,26 @@ export default defineSchema({
     carryMicros: v.optional(v.number()),
   }).index('by_user_period', ['userId', 'periodStart']),
   /**
-   * Free credits granted outside a paid plan. Only `starter` for now: once per user and once per normalized email,
-   * ever, and at most STARTER_GRANTS_PER_IP per IP in 30 days. The IP is kept only as a keyed hash.
+   * Credits granted outside Polar. `starter`: free credits once per user and once per normalized email, ever, and at
+   * most STARTER_GRANTS_PER_IP per IP in 30 days; the IP is kept only as a keyed hash. `lab_pack`: a seat in a Lab
+   * Pack, granted and revoked by hand with `npx convex run`, that runs as Pro for up to a year.
    */
   grants: defineTable({
     userId: v.string(),
-    kind: v.literal('starter'),
+    kind: v.union(v.literal('starter'), v.literal('lab_pack')),
+    /** Starter: the one-time credits. Lab Pack: the credits each monthly window holds. */
     credits: v.number(),
     emailKey: v.string(),
-    ipHash: v.string(),
+    /** Starter only: the keyed hash of the IP that claimed it. */
+    ipHash: v.optional(v.string()),
     createdAt: v.number(),
+    /** Lab Pack only: the seat's label, like the lab or org, its rollover cap in credits, and when it runs, in ms. */
+    label: v.optional(v.string()),
+    capCredits: v.optional(v.number()),
+    startsAt: v.optional(v.number()),
+    endsAt: v.optional(v.number()),
+    /** Lab Pack only: set when the seat was ended early. */
+    revokedAt: v.optional(v.number()),
   })
     .index('by_user', ['userId', 'kind'])
     .index('by_email', ['emailKey', 'kind'])
@@ -49,9 +59,16 @@ export default defineSchema({
    * of plan. Written by the checkout action and Polar's webhooks only; the app sends nothing.
    */
   funnelEvents: defineTable({
-    kind: v.union(v.literal('checkout_started'), v.literal('switch_started'), v.literal('subscribed'), v.literal('plan_changed')),
+    kind: v.union(
+      v.literal('checkout_started'),
+      v.literal('switch_started'),
+      v.literal('subscribed'),
+      v.literal('plan_changed'),
+      v.literal('lab_pack_granted'),
+      v.literal('lab_pack_revoked'),
+    ),
     userId: v.string(),
-    /** The plan key asked for or now held. */
+    /** The plan key asked for or now held, or `lab_pack`. On a Lab Pack event, `from` holds the seat's label. */
     plan: v.string(),
     /** On `plan_changed`, the plan before. */
     from: v.optional(v.string()),

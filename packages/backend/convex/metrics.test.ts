@@ -158,3 +158,22 @@ describe('metrics:summarize, revenue', () => {
     expect(m.subscriptions.mrrUsd).toBeCloseTo(19.99 + 16.58, 2)
   })
 })
+
+describe('metrics:summarize, Lab Packs', () => {
+  it('lists running seats by end date, and counts grants and revocations in the range', () => {
+    const seat = (userId: string, endsAt: string) => ({ userId, label: 'Lab', startsAt: '2026-09-01T00:00:00.000Z', endsAt, spentCredits: 120, availableCredits: 1500 })
+    const m = summarize(7, NOW, [], [], [], {
+      grants: [],
+      events: [
+        { kind: 'lab_pack_granted', userId: 'a', plan: 'lab_pack', from: 'Lab', at: at('2026-10-02T00:00:00Z') },
+        { kind: 'lab_pack_revoked', userId: 'b', plan: 'lab_pack', from: 'Lab', at: at('2026-10-03T00:00:00Z') },
+      ],
+      firstCalls: [],
+      sources: [],
+      creditsPerUsd: 100,
+      labSeats: [seat('b', '2027-09-01T00:00:00.000Z'), seat('a', '2027-03-01T00:00:00.000Z')],
+    })
+    expect(m.labSeats.map((s) => s.userId)).toEqual(['a', 'b'])
+    expect(m.funnel).toMatchObject({ labPacksGranted: 1, labPacksRevoked: 1 })
+  })
+})

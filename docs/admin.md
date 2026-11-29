@@ -50,6 +50,7 @@ The range switch pushes `?days=` to the URL, so every view is a link and a reloa
 - **Spend per account** buckets the accounts that spent in the range by credits, at the current `CREDITS_PER_USD`, and lists the ten biggest spenders by user id. No emails are read or shown.
 - **Checkouts started** and **plan switches asked for** come from `funnelEvents` rows the `billing:checkout` action writes, with the user id, plan key and time.
 - **New subscribers**, **from Starter**, and **monthly to annual** (and back) come from Polar's `subscription.created` and `subscription.updated` webhooks, through the component's `events` callbacks in `http.ts`. `funnel:subscriptionSeen` keeps the last plan seen per subscription in `subscriptionPlans`, so the first time a subscription is seen is a new subscriber, marked from Starter when the account held a Starter grant, a change of product is a plan change, and a retried webhook records nothing. The user comes from the subscription's metadata, where the checkout puts `userId`, or the customer's. Subscriptions from before this have no row, so their first webhook after it counts as new.
+- **Lab Pack seats** running now, by end date: user id, label, start, end, and this month's credits used of what the month holds with carry-over. The funnel counts seats granted and revoked in the range from `funnelEvents`.
 - **Where accounts come from** breaks the range's sign-ups, first calls and new subscribers down by `signupSource`, `direct` when an account has none. See [website.md](website.md#attribution).
 
 ## Limits

@@ -1,9 +1,19 @@
-import { type Bucket, METRICS_RANGES, type Metrics, type MetricsDay, type MetricsRange, type ModelMetrics, type SourceMetrics } from '@dalliance/shared/metrics'
+import {
+  type Bucket,
+  type LabSeatMetrics,
+  METRICS_RANGES,
+  type Metrics,
+  type MetricsDay,
+  type MetricsRange,
+  type ModelMetrics,
+  type SourceMetrics,
+} from '@dalliance/shared/metrics'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import { internalQuery } from './_generated/server'
 import { polar } from './billing'
-import { creditsPerUsd } from './usage'
+import { type LabSeat, seatActive, seatEnd } from './grants'
+import { creditsPerUsd, seatWindow, toCredits } from './usage'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MICROS = 1_000_000
@@ -26,6 +36,8 @@ export type FunnelInput = {
   /** `signupSource` per account. An account without one is `direct`. */
   sources: { userId: string; source: string }[]
   creditsPerUsd: number
+  /** Running Lab Pack seats with this month's usage, already in credits. */
+  labSeats?: LabSeatMetrics[]
 }
 
 const NO_FUNNEL: FunnelInput = { grants: [], events: [], firstCalls: [], sources: [], creditsPerUsd: 100 }
@@ -177,6 +189,8 @@ export function summarize(days: MetricsRange, now: number, users: MetricsUser[],
       starterToPro: count((e) => e.kind === 'subscribed' && e.fromStarter === true),
       monthlyToAnnual: count((e) => e.kind === 'plan_changed' && e.from === 'pro' && e.plan === 'pro_annual'),
       annualToMonthly: count((e) => e.kind === 'plan_changed' && e.from === 'pro_annual' && e.plan === 'pro'),
+      labPacksGranted: count((e) => e.kind === 'lab_pack_granted'),
+      labPacksRevoked: count((e) => e.kind === 'lab_pack_revoked'),
     },
     spend: {
       buckets: bucket(
@@ -189,6 +203,7 @@ export function summarize(days: MetricsRange, now: number, users: MetricsUser[],
         .map(([userId, s]) => ({ userId, calls: s.calls, credits: toCredits(s.costMicros), costUsd: s.costMicros / MICROS })),
     },
     sources: [...sources.values()].sort((a, b) => b.signups - a.signups || b.conversions - a.conversions || a.source.localeCompare(b.source)),
+    labSeats: [...(funnel.labSeats ?? [])].sort((a, b) => a.endsAt.localeCompare(b.endsAt) || a.userId.localeCompare(b.userId)),
   }
 }
 
@@ -230,7 +245,22 @@ export const overview = internalQuery({
       .collect()
 
     // One row per account at most, so these grow with accounts, not with use
-    const grants = await ctx.db.query('grants').collect()
+    const everyGrant = await ctx.db.query('grants').collect()
+    const grants = everyGrant.filter((g) => g.kind === 'starter')
+    const labSeats: LabSeatMetrics[] = []
+    for (const g of everyGrant) {
+      const seat = g as LabSeat
+      if (g.kind !== 'lab_pack' || seat.startsAt == null || seat.endsAt == null || !seatActive(seat, now)) continue
+      const w = await seatWindow(ctx, seat, now)
+      labSeats.push({
+        userId: seat.userId,
+        label: seat.label,
+        startsAt: new Date(seat.startsAt).toISOString(),
+        endsAt: new Date(seatEnd(seat)).toISOString(),
+        spentCredits: toCredits(w.spentMicros),
+        availableCredits: toCredits((w.allowanceMicros ?? 0) + w.carryMicros),
+      })
+    }
     const firstCalls: FunnelInput['firstCalls'] = []
     for (const user of users) {
       const first = await ctx.db
@@ -246,6 +276,6 @@ export const overview = internalQuery({
 
     const sources = (await ctx.db.query('signups').collect()).map(({ userId, source }) => ({ userId, source }))
 
-    return summarize(days, now, users, subs, calls, { grants, events, firstCalls, sources, creditsPerUsd: creditsPerUsd() })
+    return summarize(days, now, users, subs, calls, { grants, events, firstCalls, sources, creditsPerUsd: creditsPerUsd(), labSeats })
   },
 })

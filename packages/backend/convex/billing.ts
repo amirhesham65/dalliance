@@ -93,11 +93,12 @@ export const status = query({
   handler: async (ctx): Promise<BillingStatus | null> => {
     const user = await authComponent.safeGetAuthUser(ctx)
     if (!user) return null
-    const { sub, plan, usage, starter } = await planStatus(ctx, user)
+    const { sub, plan, usage, starter, labPack } = await planStatus(ctx, user)
     return {
       plan,
       usage,
       starter,
+      labPack,
       subscription: sub
         ? {
             key: sub.productKey ?? null,
@@ -117,7 +118,13 @@ export function planChange(
   current: { productId: string; status: string } | null,
   productId: string,
   ours: readonly string[],
+  seat: { label: string; endsAt: number } | null = null,
 ): 'checkout' | 'switch' | { refuse: string } {
+  // A Lab Pack seat already pays for Pro; a subscription beside it would leave two plans to spend from
+  if (seat) {
+    const ends = new Date(seat.endsAt).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    return { refuse: `Your account has a ${seat.label} Lab Pack seat until ${ends}, which already includes Pro. Plans can't be bought while it runs; ask your lab's admin about it.` }
+  }
   // A subscription that has ended (endedAt set) isn't current, so a new checkout is safe
   if (!current || current.status === 'canceled') return 'checkout'
   if (current.productId === productId) return { refuse: 'You already have this plan.' }
@@ -141,7 +148,8 @@ export const checkout = action({
     const productId = PLANS[plan]
     if (!productId) throw new ConvexError('That plan is not set up on this deployment.')
     const current = await polar.getCurrentSubscription(ctx, { userId })
-    const change = planChange(current, productId, Object.values(PLANS).filter(Boolean))
+    const seat = await ctx.runQuery(internal.grants.runningSeat, { userId })
+    const change = planChange(current, productId, Object.values(PLANS).filter(Boolean), seat)
     if (typeof change === 'object') throw new ConvexError(change.refuse)
     await ctx.runMutation(internal.funnel.checkoutStarted, { userId, plan, kind: change })
     if (change === 'switch') {

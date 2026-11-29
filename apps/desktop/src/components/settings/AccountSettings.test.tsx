@@ -105,3 +105,30 @@ describe('Pro monthly and annual', () => {
     expect(asked).toEqual(['pro_annual'])
   })
 })
+
+describe('a Lab Pack seat', () => {
+  const seat: BillingView = {
+    ...ON_PLAN,
+    plan: 'pro',
+    subscription: null,
+    usage: { spentCredits: 300, planCredits: 1000, carryCredits: 500, resetsAt: '2026-12-15T12:00:00Z' },
+    starter: { state: 'granted', credits: 100, spentCredits: 40 },
+    labPack: { label: 'Lovelace Lab', startsAt: '2026-11-15T12:00:00Z', endsAt: '2027-11-15T12:00:00Z', rolloverCap: 2000 },
+  }
+
+  it("shows the seat, this month's credits with carry-over, the reset and the end, and nothing to buy", () => {
+    show(seat)
+    render(<AccountSettings api={api()} />)
+    expect(screen.getByText('Lab Pack: Lovelace Lab')).toBeInTheDocument()
+    expect(screen.getByText(/The seat runs until November 15, 2027\./)).toBeInTheDocument()
+    expect(screen.getByText('300 of 1,500 credits used this month, 500 credits of them carried over from last month. They reset on December 15.')).toBeInTheDocument()
+    for (const name of [/Upgrade/, /Subscribe/, /^Switch$/, /Manage billing/]) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByText('Starter')).toBeNull()
+  })
+
+  it('shows in the status line', () => {
+    show(seat)
+    render(<CloudStatus api={api()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Lab Pack: Lovelace Lab · 1,200 credits left this month · ada@example.com')
+  })
+})

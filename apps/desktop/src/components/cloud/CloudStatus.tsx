@@ -27,6 +27,11 @@ export function CloudStatus({ api }: { api: DallianceApi }) {
     text = account.waiting ? "Finish in your browser, then open the link we email you. It brings you back here." : 'Sign in with your email to run prompts on your Dalliance plan.'
     action = { label: account.waiting ? 'Open the page again' : 'Sign in', onClick: () => void run(() => api.signIn()) }
   } else if (billing?.loading) text = `Signed in as ${user.email}. Checking your plan…`
+  else if (billing?.labPack) {
+    const remaining = left ? `${credits(left.left)} left this month` : null
+    text = [`Lab Pack: ${billing.labPack.label}`, remaining, user.email].filter(Boolean).join(' · ')
+    action = { label: 'Plan', onClick: plan }
+  }
   else if (billing?.plan === 'starter' && onStarter(billing)) {
     const starter = billing.starter!
     if (starter.state === 'available') text = `Starter · ${credits(starter.credits).replace(/credits?$/, 'free credits')} to start · ${user.email}`

@@ -342,7 +342,7 @@ export function installDemo(mode: 'notebook' | 'welcome' | 'setup' | 'hero' = 'n
   // A first launch is signed out. Signing in takes a moment, as the browser round trip would, and lands on Starter's free credits
   if (mode === 'setup') {
     let account: AccountView = SIGNED_OUT
-    let billing: BillingView = { ...ON_PLAN, plan: null, subscription: null, usage: null, starter: null }
+    let billing: BillingView = { ...ON_PLAN, plan: null, subscription: null, usage: null, starter: null, labPack: null }
     const accounts = new Set<(a: AccountView) => void>()
     const billings = new Set<(b: BillingView) => void>()
     api.getAccount = async () => account

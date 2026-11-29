@@ -1,10 +1,10 @@
-import { CLIENT_IP_HEADER, type CallCredits, type EffectivePlan, type PlanUsage, type StarterView } from '@dalliance/shared/cloud'
+import { CLIENT_IP_HEADER, type CallCredits, type EffectivePlan, type LabPackView, type PlanUsage, type StarterView } from '@dalliance/shared/cloud'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import { type MutationCtx, type QueryCtx, httpAction, internalMutation, internalQuery, query } from './_generated/server'
 import { authComponent, fromWebsite } from './auth'
 import { polar } from './billing'
-import { type Ineligible, hashIp, starterAvailable, starterCredits, starterGrant } from './grants'
+import { type Ineligible, type LabSeat, activeSeat, hashIp, seatEnd, starterAvailable, starterCredits, starterGrant } from './grants'
 import { type CreditWindow, type WindowedSubscription, carryInto, windowAt, windowsOf } from './windows'
 
 const MICROS = 1_000_000
@@ -71,6 +71,8 @@ export type SubscriptionFacts = WindowedSubscription & { status: string; product
 /** Where a paid plan's current credit window stands, in millionths of a dollar. */
 export interface PaidWindow {
   window: CreditWindow
+  /** The window's `spend` row key. */
+  key: string
   /** The plan's own credits for the window. Null when they aren't set up. */
   allowanceMicros: number | null
   /** Carried in from the window before. Always 0 on a monthly plan. */
@@ -85,33 +87,54 @@ export interface PaidWindow {
  * it's rolled forward, read-only, from the latest window whose carry is stored, or the year's first.
  */
 export async function paidWindow(ctx: QueryCtx, userId: string, sub: SubscriptionFacts, now: number): Promise<PaidWindow> {
+  return windowState(ctx, userId, sub, allowanceMicros(sub.productKey ?? undefined), creditsToMicros(rolloverCapCredits()), (start) => start, now)
+}
+
+/** The `spend` key of a Lab Pack seat's window: the seat's id and the window's start, so it never meets another plan's. */
+export const seatPeriod = (seat: Pick<LabSeat, '_id'>, windowStart: string) => `lab:${seat._id}:${windowStart}`
+
+/** A seat as the windows see it: a year of monthly windows from its start, ending with the seat. */
+export const seatWindows = (seat: LabSeat): WindowedSubscription => ({
+  recurringInterval: 'year',
+  currentPeriodStart: new Date(seat.startsAt).toISOString(),
+  currentPeriodEnd: new Date(seat.endsAt).toISOString(),
+})
+
+/** A Lab Pack seat's current window: the same monthly windows and capped carry as Pro Annual, from the seat's start. */
+export function seatWindow(ctx: QueryCtx, seat: LabSeat, now: number): Promise<PaidWindow> {
+  return windowState(ctx, seat.userId, seatWindows(seat), creditsToMicros(seat.credits), creditsToMicros(seat.capCredits), (start) => seatPeriod(seat, start), now)
+}
+
+async function windowState(
+  ctx: QueryCtx,
+  userId: string,
+  sub: WindowedSubscription,
+  allowance: number | null,
+  capMicros: number,
+  key: (start: string) => string,
+  now: number,
+): Promise<PaidWindow & { key: string }> {
   const window = windowAt(sub, now)
-  const allowance = allowanceMicros(sub.productKey ?? undefined)
-  const row = await spendRow(ctx, userId, window.start)
+  const row = await spendRow(ctx, userId, key(window.start))
   const spent = row?.costMicros ?? 0
-  if (!window.annual || window.index === 0) return { window, allowanceMicros: allowance, carryMicros: 0, spentMicros: spent, stored: true }
-  if (row?.carryMicros != null) return { window, allowanceMicros: allowance, carryMicros: row.carryMicros, spentMicros: spent, stored: true }
+  const at = { window, key: key(window.start), allowanceMicros: allowance, spentMicros: spent }
+  if (!window.annual || window.index === 0) return { ...at, carryMicros: 0, stored: true }
+  if (row?.carryMicros != null) return { ...at, carryMicros: row.carryMicros, stored: true }
   const windows = windowsOf(sub)
   // The year's earlier windows, newest first, until one has its carry stored
   const spentBefore = new Map<number, number>()
   let from = { index: 0, carry: 0 }
   for (let i = window.index - 1; i >= 1; i--) {
-    const earlier = await spendRow(ctx, userId, windows[i].start)
+    const earlier = await spendRow(ctx, userId, key(windows[i].start))
     spentBefore.set(i, earlier?.costMicros ?? 0)
     if (earlier?.carryMicros != null) {
       from = { index: i, carry: earlier.carryMicros }
       break
     }
   }
-  if (from.index === 0) spentBefore.set(0, await spentMicros(ctx, userId, windows[0].start))
-  const carry = carryInto({
-    to: window.index,
-    from,
-    allowance: allowance ?? 0,
-    cap: creditsToMicros(rolloverCapCredits()),
-    spent: (i) => spentBefore.get(i) ?? 0,
-  })
-  return { window, allowanceMicros: allowance, carryMicros: carry, spentMicros: spent, stored: false }
+  if (from.index === 0) spentBefore.set(0, await spentMicros(ctx, userId, key(windows[0].start)))
+  const carry = carryInto({ to: window.index, from, allowance: allowance ?? 0, cap: capMicros, spent: (i) => spentBefore.get(i) ?? 0 })
+  return { ...at, carryMicros: carry, stored: false }
 }
 
 /** An active or trialing subscription runs on its plan. Anything else, or none, runs on Starter. */
@@ -144,6 +167,11 @@ function noPlan(sub: SubscriptionFacts | null, otherwise: string): string {
 export function decide(input: {
   sub: SubscriptionFacts | null
   /**
+   * A running Lab Pack seat's window, in millionths of a dollar: its allowance and carry together, and its spend.
+   * Checked first: a seat runs as Pro, and Polar and Starter wait untouched while it does.
+   */
+  lab?: { limitMicros: number; spentMicros: number; window: CreditWindow; label: string } | null
+  /**
    * The paid plan's current window, in millionths of a dollar: the plan's allowance and carry together, and its
    * spend. Only read when paying.
    */
@@ -151,7 +179,12 @@ export function decide(input: {
   /** The Starter grant, or null when there isn't one yet. */
   starter: { credits: number; limitMicros: number; spentMicros: number } | null
 }): Verdict {
-  const { sub, paid, starter } = input
+  const { sub, paid, starter, lab } = input
+  if (lab) {
+    if (lab.spentMicros < lab.limitMicros) return { ok: true, plan: 'pro', remainingMicros: lab.limitMicros - lab.spentMicros }
+    const resets = lab.window.end ? ` They reset on ${day(lab.window.end)}.` : ''
+    return { ok: false, plan: 'pro', status: 402, message: `You've used this month's ${lab.label} Lab Pack credits.${resets}` }
+  }
   if (paying(sub)) {
     if (paid.limitMicros == null) return { ok: false, plan: 'pro', status: 503, message: "Credits aren't set up for this plan yet." }
     if (paid.spentMicros >= paid.limitMicros) {
@@ -185,9 +218,21 @@ export function refusalAfterClaim(verdict: Verdict, reason: Ineligible, hasSubsc
 export const allowance = internalQuery({
   args: { userId: v.string() },
   handler: async (ctx, { userId }): Promise<Allowance> => {
+    const now = Date.now()
+    const seat = await activeSeat(ctx, userId, now)
+    if (seat) {
+      const w = await seatWindow(ctx, seat, now)
+      const verdict = decide({
+        sub: null,
+        paid: { limitMicros: null, spentMicros: 0 },
+        starter: null,
+        lab: { limitMicros: (w.allowanceMicros ?? 0) + w.carryMicros, spentMicros: w.spentMicros, window: w.window, label: seat.label },
+      })
+      return w.stored ? verdict : { ...verdict, openWindow: true }
+    }
     const sub = await polar.getCurrentSubscription(ctx, { userId })
     const grant = paying(sub) ? null : await starterGrant(ctx, userId)
-    const paid = paying(sub) ? await paidWindow(ctx, userId, sub, Date.now()) : null
+    const paid = paying(sub) ? await paidWindow(ctx, userId, sub, now) : null
     const verdict = decide({
       sub,
       paid: paid
@@ -206,11 +251,12 @@ export const allowance = internalQuery({
 export const openWindow = internalMutation({
   args: { userId: v.string() },
   handler: async (ctx, { userId }) => {
-    const sub = await polar.getCurrentSubscription(ctx, { userId })
-    if (!paying(sub)) return
-    const paid = await paidWindow(ctx, userId, sub, Date.now())
-    if (paid.stored) return
-    await storeCarry(ctx, userId, paid.window.start, paid.carryMicros)
+    const now = Date.now()
+    const seat = await activeSeat(ctx, userId, now)
+    const sub = seat ? null : await polar.getCurrentSubscription(ctx, { userId })
+    const w = seat ? await seatWindow(ctx, seat, now) : paying(sub) ? await paidWindow(ctx, userId, sub, now) : null
+    if (!w || w.stored) return
+    await storeCarry(ctx, userId, w.key, w.carryMicros)
   },
 })
 
@@ -224,7 +270,8 @@ async function storeCarry(ctx: MutationCtx, userId: string, periodStart: string,
 /** The plan a user's calls run on, for the model list. */
 export const planOf = internalQuery({
   args: { userId: v.string() },
-  handler: async (ctx, { userId }): Promise<EffectivePlan> => (paying(await polar.getCurrentSubscription(ctx, { userId })) ? 'pro' : 'starter'),
+  handler: async (ctx, { userId }): Promise<EffectivePlan> =>
+    (await activeSeat(ctx, userId)) || paying(await polar.getCurrentSubscription(ctx, { userId })) ? 'pro' : 'starter',
 })
 
 /** The user's Starter credits for the app: issued, still to claim, or not for this account. */
@@ -238,8 +285,21 @@ async function starterView(ctx: QueryCtx, user: { _id: string; email: string; em
 
 /** The effective plan and its credits, for `billing:status`. Pro shows this period's; Starter its grant's. */
 export async function planStatus(ctx: QueryCtx, user: { _id: string; email: string; emailVerified: boolean }) {
+  const now = Date.now()
   const sub = await polar.getCurrentSubscription(ctx, { userId: user._id })
   const starter = await starterView(ctx, user)
+  const seat = await activeSeat(ctx, user._id, now)
+  if (seat) {
+    const w = await seatWindow(ctx, seat, now)
+    const usage: PlanUsage = { spentCredits: toCredits(w.spentMicros), planCredits: seat.credits, carryCredits: toCredits(w.carryMicros), resetsAt: w.window.end }
+    const labPack: LabPackView = {
+      label: seat.label,
+      startsAt: new Date(seat.startsAt).toISOString(),
+      endsAt: new Date(seatEnd(seat)).toISOString(),
+      rolloverCap: seat.capCredits,
+    }
+    return { sub, plan: 'pro' as const, usage, starter, labPack }
+  }
   if (paying(sub)) {
     const paid = await paidWindow(ctx, user._id, sub, Date.now())
     const usage: PlanUsage = {
@@ -248,19 +308,21 @@ export async function planStatus(ctx: QueryCtx, user: { _id: string; email: stri
       carryCredits: toCredits(paid.carryMicros),
       resetsAt: paid.window.annual ? paid.window.end : null,
     }
-    return { sub, plan: 'pro' as const, usage, starter }
+    return { sub, plan: 'pro' as const, usage, starter, labPack: null }
   }
   const usage: PlanUsage | null = starter.state === 'unavailable' ? null : { spentCredits: starter.spentCredits, planCredits: starter.credits }
-  return { sub, plan: 'starter' as const, usage, starter }
+  return { sub, plan: 'starter' as const, usage, starter, labPack: null }
 }
 
 /**
  * The `spend` period a call counts toward. The proxy says which plan it authorized the call on: a Starter call
- * counts toward the grant, a Pro call toward the subscription's current credit window, which on a monthly plan is
- * its billing period. A report without a plan, from a proxy older than Starter, goes by the subscription now.
+ * counts toward the grant, a Pro call toward a running Lab Pack seat's window, or else the subscription's current
+ * credit window, which on a monthly plan is its billing period. A report without a plan, from a proxy older than Starter, goes by the subscription now.
  */
-export function spendPeriod(plan: EffectivePlan | undefined, sub: SubscriptionFacts | null, now = Date.now()) {
+export function spendPeriod(plan: EffectivePlan | undefined, sub: SubscriptionFacts | null, now = Date.now(), seat: LabSeat | null = null) {
   if (plan === 'starter') return STARTER_PERIOD
+  // A running seat takes every Pro call, ahead of any subscription
+  if (seat) return seatPeriod(seat, windowAt(seatWindows(seat), now).start)
   if (plan === 'pro') return sub ? windowAt(sub, now).start : 'none'
   return paying(sub) ? windowAt(sub, now).start : STARTER_PERIOD
 }
@@ -283,7 +345,8 @@ export const record = internalMutation({
     if (seen) return
     const costMicros = Math.round(costUsd * MICROS)
     // Calls count toward the period they were made in, even when the webhook for a renewal lands later
-    const periodStart = spendPeriod(plan, await polar.getCurrentSubscription(ctx, { userId }))
+    const now = Date.now()
+    const periodStart = spendPeriod(plan, await polar.getCurrentSubscription(ctx, { userId }), now, await activeSeat(ctx, userId, now))
     await ctx.db.insert('usage', { userId, generationId, model, costMicros, at: Date.now(), plan: periodStart === STARTER_PERIOD ? 'starter' : 'pro' })
     const row = await ctx.db
       .query('spend')

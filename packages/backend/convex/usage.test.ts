@@ -189,7 +189,8 @@ describe('usage:record', () => {
           const q = { eq: (f: string, v: string) => ((want[f] = v), q) }
           range(q)
           const rows = (table === 'usage' ? usage : spend) as Record<string, unknown>[]
-          return { unique: async () => rows.find((r) => Object.entries(want).every(([f, v]) => r[f] === v)) ?? null }
+          // No Lab Pack seats in these tests
+          return { unique: async () => rows.find((r) => Object.entries(want).every(([f, v]) => r[f] === v)) ?? null, collect: async () => [] }
         },
       }),
       insert: async (table: string, doc: Record<string, unknown>) => {
@@ -237,7 +238,7 @@ describe('annual credit windows', () => {
           const want: Record<string, string> = {}
           const q = { eq: (f: string, v: string) => ((want[f] = v), q) }
           range(q)
-          return { unique: async () => spend.find((r) => Object.entries(want).every(([f, v]) => (r as Record<string, unknown>)[f] === v)) ?? null }
+          return { unique: async () => spend.find((r) => Object.entries(want).every(([f, v]) => (r as Record<string, unknown>)[f] === v)) ?? null, collect: async () => [] }
         },
       }),
       insert: async (_table: string, doc: Omit<Spend, '_id'>) => void spend.push({ ...doc, _id: `s${spend.length}` }),

@@ -20,7 +20,7 @@ const CREDITS_WAIT_MS = 90_000
  */
 export class Billing {
   private client: ConvexClient | null = null
-  private view: BillingView = { plans: [], plan: null, subscription: null, usage: null, starter: null, loading: true, checkingOut: false, error: null }
+  private view: BillingView = { plans: [], plan: null, subscription: null, usage: null, starter: null, labPack: null, loading: true, checkingOut: false, error: null }
   private listener: (view: BillingView) => void = () => {}
   private signedIn = false
   private retry: ReturnType<typeof setTimeout> | null = null
@@ -70,6 +70,7 @@ export class Billing {
           subscription,
           usage: status?.usage ?? null,
           starter: status?.starter ?? null,
+          labPack: status?.labPack ?? null,
           loading: false,
           error: null,
           checkingOut: subscription ? false : this.view.checkingOut,
@@ -96,7 +97,7 @@ export class Billing {
   setSignedIn(signedIn: boolean) {
     if (signedIn === this.signedIn) return
     this.signedIn = signedIn
-    if (!signedIn) this.set({ plan: null, subscription: null, usage: null, starter: null, checkingOut: false })
+    if (!signedIn) this.set({ plan: null, subscription: null, usage: null, starter: null, labPack: null, checkingOut: false })
     if (!this.client) return
     if (signedIn) this.client.setAuth(() => this.opts.token())
     else this.client.setAuth(async () => null)

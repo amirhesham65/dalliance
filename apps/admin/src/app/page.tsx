@@ -6,7 +6,7 @@ import { DailyChart } from '@/components/metrics/DailyChart'
 import { Kpi } from '@/components/metrics/Kpi'
 import { RangePicker } from '@/components/metrics/RangePicker'
 import { deploymentName, readMetrics } from '@/lib/convex'
-import { cost, hours, money, number, percent } from '@/lib/format'
+import { cost, hours, money, number, percent, shortDay } from '@/lib/format'
 
 const toRange = (value: string | string[] | undefined): MetricsRange => METRICS_RANGES.find((d) => String(d) === value) ?? 30
 
@@ -80,7 +80,11 @@ function Dashboard({ m }: { m: Metrics }) {
         <Kpi label="First model calls" value={number(m.funnel.firstCalls)} detail={`Accounts whose first call was in ${range}`} />
         <Kpi label="Checkouts started" value={number(m.funnel.checkoutsStarted)} detail={`${number(m.funnel.switchesStarted)} plan switches asked for`} />
         <Kpi label="New subscribers" value={number(m.funnel.subscribed)} detail={`${number(m.funnel.starterToPro)} from Starter`} />
-        <Kpi label="Monthly to annual" value={number(m.funnel.monthlyToAnnual)} detail={`${number(m.funnel.annualToMonthly)} annual to monthly`} />
+        <Kpi
+          label="Monthly to annual"
+          value={number(m.funnel.monthlyToAnnual)}
+          detail={`${number(m.funnel.annualToMonthly)} annual to monthly · ${number(m.funnel.labPacksGranted)} Lab Pack seats granted, ${number(m.funnel.labPacksRevoked)} revoked`}
+        />
       </section>
 
       <section className="grid gap-3 md:grid-cols-2">
@@ -170,6 +174,43 @@ function Dashboard({ m }: { m: Metrics }) {
           </CardContent>
         </Card>
       </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Lab Pack seats</CardTitle>
+          <CardDescription>Running now, by end date, with this month&apos;s credits including carry-over</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {m.labSeats.length ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>User id</TableHead>
+                  <TableHead>Label</TableHead>
+                  <TableHead>Start</TableHead>
+                  <TableHead>End</TableHead>
+                  <TableHead className="text-right">This month</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {m.labSeats.map((seat) => (
+                  <TableRow key={`${seat.userId}-${seat.startsAt}`}>
+                    <TableCell className="font-mono text-xs">{seat.userId}</TableCell>
+                    <TableCell>{seat.label}</TableCell>
+                    <TableCell className="tabular-nums">{shortDay(seat.startsAt.slice(0, 10))}</TableCell>
+                    <TableCell className="tabular-nums">{shortDay(seat.endsAt.slice(0, 10))}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {number(Math.round(seat.spentCredits))} of {number(Math.round(seat.availableCredits))}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">No Lab Pack seats running.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

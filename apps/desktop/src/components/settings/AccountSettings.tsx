@@ -108,6 +108,8 @@ function Plan({ api }: { api: DallianceApi }) {
   }
 
   if (!billing || billing.loading) return <Note>Checking your plan…</Note>
+  // A Lab Pack seat is the plan while it runs: its own credits, and nothing to buy or switch
+  if (billing.labPack) return <LabPack billing={billing} labPack={billing.labPack} />
   const sub = billing.subscription
   const starter = onStarter(billing) ? billing.starter : null
   const left = starter ? balance(billing) : null
@@ -222,6 +224,22 @@ function Plan({ api }: { api: DallianceApi }) {
     </>
   )
 }
+
+/** A running Lab Pack seat: its label, this month's credits with carry-over, when they reset, and when it ends. */
+function LabPack({ billing, labPack }: { billing: BillingView; labPack: NonNullable<BillingView['labPack']> }) {
+  return (
+    <>
+      <Group label="Plan">
+        <Row label={`Lab Pack: ${labPack.label}`} description={`Pro through your lab, with every model, Opus included. The seat runs until ${longDay(labPack.endsAt)}.`} />
+        {billing.usage && <UsageRow usage={billing.usage} />}
+      </Group>
+      <Note>Your lab manages this seat, so there&apos;s nothing to buy here. For changes, ask your lab&apos;s admin or support@dalliance.io.</Note>
+      {billing.error && <Note error>{billing.error}</Note>}
+    </>
+  )
+}
+
+const longDay = (iso: string) => new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** A bar for how much of some credits is used, from 0 to 1. */
 function Meter({ share, label }: { share: number; label: string }) {
