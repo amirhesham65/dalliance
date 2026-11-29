@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
-import { PageHeader, Shell, serif, wrap } from '@/components/site/ui'
+import { PageHeader, Shell } from '@/components/site/ui'
+import { serif, wrap } from '@/components/site/styles'
 import { feedAlternate } from '@/lib/blog'
 import { site } from '@/lib/site'
 
-const description = 'What this site counts, what Dalliance keeps on your Mac, what your account holds, what goes to the model, and who handles it.'
+const description = 'What this site counts, what Dalliance keeps on your computer, what your account holds, what goes to the model, and who handles it.'
 
 export const metadata: Metadata = {
   title: 'Privacy',
@@ -20,16 +21,16 @@ const sections: { id: string; label: string; rows: { k: string; v: string }[] }[
     label: 'This website',
     rows: [
       { k: 'Page views.', v: 'Counted with Vercel Web Analytics: the page, the site that sent you, your country, browser, operating system and device type.' },
-      { k: 'Downloads.', v: 'Each download is logged with the time, the button or link it came from, the page it was on, your country, region and city, browser, operating system and device type. Not your IP address. Only the latest 10,000 downloads are kept.' },
+      { k: 'Downloads.', v: 'Each download is logged with the time, the installer, the button or link it came from, the page it was on, your country, region and city, browser, operating system and device type. Not your IP address. Only the latest 10,000 downloads are kept.' },
       { k: 'No cookies.', v: 'Nothing is stored on your device, and visits are not linked across days or other sites.' },
     ],
   },
   {
     id: 'local',
-    label: 'On your Mac',
+    label: 'On your computer',
     rows: [
-      { k: 'Your work.', v: 'Notebooks, data files and code stay on your Mac. Python runs there, and nothing is uploaded except what a model request carries.' },
-      { k: 'Sign-in.', v: 'Your session is encrypted with the macOS Keychain and stays in the app.' },
+      { k: 'Your work.', v: 'Notebooks, data files and code stay on your computer. Python runs there, and nothing is uploaded except what a model request carries.' },
+      { k: 'Sign-in.', v: "Your session is encrypted with your system's own protection, the Keychain on a Mac and Windows data protection on a PC, and stays in the app." },
       { k: 'Logs.', v: 'Kept in the app data folder. Never uploaded.' },
     ],
   },
@@ -87,7 +88,7 @@ export default function Privacy() {
   return (
     <Shell>
       <PageHeader eyebrow={<time dateTime={updated}>Updated {formatted}</time>} title="Privacy">
-        This site counts visits without cookies. The app keeps your work on your Mac and sends nothing about how you use it.
+        This site counts visits without cookies. The app keeps your work on your computer and sends nothing about how you use it.
       </PageHeader>
       <div className={`${wrap} pb-20 sm:pb-36`}>
         {sections.map((s) => (

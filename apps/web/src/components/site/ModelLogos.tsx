@@ -84,7 +84,7 @@ export function MoreMakers({ className = '' }: { className?: string }) {
       <span className="flex -space-x-1.5">
         {MORE.map((m) => (
           <span key={m.name} title={m.name} className="grid size-7 place-items-center rounded-full bg-(--s-card) ring-1 ring-(--s-line)">
-            {m.Mark ? <m.Mark className="size-4 text-(--s-ink)" /> : <img src={m.src} alt="" width={16} height={16} className="size-4" />}
+            {m.Mark ? <m.Mark className="size-4 text-(--s-ink)" /> : <img src={m.src} alt="" width={16} height={16} loading="lazy" decoding="async" className="size-4" />}
           </span>
         ))}
       </span>
@@ -116,7 +116,7 @@ const ALL_MORE: { name: string; maker: string; src?: string; Mark?: typeof GrokL
 
 function MakerMark({ m }: { m: (typeof ALL_MORE)[number] }) {
   if (m.Mark) return <m.Mark className="size-4 text-(--s-ink)" />
-  if (m.src) return <img src={m.src} alt="" width={16} height={16} className="size-4" />
+  if (m.src) return <img src={m.src} alt="" width={16} height={16} loading="lazy" decoding="async" className="size-4" />
   return <span className="text-[10px] font-semibold text-(--s-muted)">{m.maker[0]}</span>
 }
 

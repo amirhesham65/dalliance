@@ -1,14 +1,17 @@
 # Releasing
 
-Dalliance ships as one universal `.dmg` for Apple Silicon and Intel Macs. This repo is private, so downloads come from the public [amirhesham65/dalliance-releases](https://github.com/amirhesham65/dalliance-releases), which holds a README and the installers, never code. Its GitHub releases are the downloads; this repo's releases are only a record.
+Dalliance ships as one universal `.dmg` for Apple Silicon and Intel Macs, and two Windows installers, one for x64 and one for Arm64. This repo is private, so downloads come from the public [amirhesham65/dalliance-releases](https://github.com/amirhesham65/dalliance-releases), which holds a README and the installers, never code. Its GitHub releases are the downloads; this repo's releases are only a record.
 
-## Build the installer
+## Build the installers
 
 ```bash
 pnpm --filter @dalliance/desktop dist:mac
+pnpm --filter @dalliance/desktop dist:win
 ```
 
 `dist:mac` clears `dist/` and `dist-electron/`, runs the production build, and calls `electron-builder --mac`. The output in `apps/desktop/release/` is `Dalliance.dmg`, plus the update files `Dalliance.zip`, `Dalliance.zip.blockmap` and `latest-mac.yml`.
+
+`dist:win` clears the same folders and `release/`, builds, and calls `electron-builder --win` once per architecture, since one call with both would make a single installer carrying both apps. The output is `Dalliance-Setup-x64.exe` and `Dalliance-Setup-arm64.exe`. It runs on a Mac too: electron-builder cross-builds Windows installers without Wine, unsigned. Nothing in the app is native code, so the Arm64 build needs no Arm machine.
 
 electron-builder reads its config from the `build` key in `apps/desktop/package.json`:
 
@@ -22,11 +25,14 @@ electron-builder reads its config from the `build` key in `apps/desktop/package.
 | `mac.icon` | `build/icon.png` | 1024 by 1024, drawn from the site's mark |
 | `artifactName` | `${productName}.${ext}` | A stable name, so the download link never changes |
 | `extendInfo` | `NSDocumentsFolderUsageDescription` | macOS asks before the app creates `Documents/Dalliance Notebooks` |
-| `fileAssociations` | `.ipynb`, named "Jupyter Notebook", role `Editor` | Finder lists Dalliance under Open With for notebooks. The main process handles the `open-file` event |
+| `fileAssociations` | `.ipynb`, named "Jupyter Notebook", role `Editor` | Finder and File Explorer list Dalliance under Open With for notebooks. The main process handles the `open-file` event on a Mac and the file in `argv` on Windows |
+| `win.target` | `nsis` | A standard Windows installer |
+| `nsis` | `oneClick`, per user, with Desktop and Start menu shortcuts | No questions and no admin rights: it installs to the user's AppData and opens the app. Uninstalling keeps the app's data |
+| `win.artifactName`, `nsis.artifactName` | `${productName}-Setup-${arch}.${ext}` | Stable names, so the download links never change |
 
 ## Publish a release
 
-Releases publish from a version tag. `.github/workflows/release.yml` does the build on a macOS runner.
+Releases publish from a version tag. `.github/workflows/release.yml` builds the Mac installer on a macOS runner and the Windows installers on a Windows runner, side by side, then publishes them together.
 
 1. Bump `version` in `apps/desktop/package.json` in a pull request and merge it. The DMG title and the About panel read it.
 2. Tag the merge commit on `main` with the same version and push the tag:
@@ -36,20 +42,20 @@ Releases publish from a version tag. `.github/workflows/release.yml` does the bu
    git push origin v0.2.0
    ```
 
-3. The workflow checks that the tag matches the version and fails if it doesn't. It sets up Python 3.12 with pandas, NumPy, matplotlib and IPython 8 or 9 and runs `pnpm turbo run lint typecheck test`, the same checks as CI, so a failing test stops the release. Then it runs `dist:mac --publish never` and publishes a release in `dalliance-releases` with `Dalliance.dmg` and the update files, its notes from `.github/release-notes.md`. Last, it records the tag here, with notes generated from the merged pull requests.
+3. The workflow checks that the tag matches the version and fails if it doesn't. It sets up Python 3.12 with pandas, NumPy, matplotlib and IPython 8 or 9 and runs `pnpm turbo run lint typecheck test`, the same checks as CI, so a failing test stops the release. Then it runs `dist:mac --publish never`. Meanwhile the `windows` job runs the desktop tests on Windows, including the kernel's against a real Python there, and `dist:win`. Each job uploads its installers as an artifact, and the `publish` job, once both succeed, publishes one release in `dalliance-releases` with `Dalliance.dmg`, the update files and both `.exe` installers, its notes from `.github/release-notes.md`. A failure on either platform publishes nothing. Last, it records the tag here, with notes generated from the merged pull requests.
 4. Edit the release in `dalliance-releases` to add what's new above the install notes. The generated notes stay here, since they name pull requests in a private repo.
 
-Keep the file names. `downloadUrl` in `apps/web/src/lib/site.ts` is `releases/latest/download/Dalliance.dmg` in `dalliance-releases`, and the app reads `releases/latest/download/latest-mac.yml`, so both follow the newest release on their own.
+Keep the file names. `downloads` in `apps/web/src/lib/site.ts` points at `releases/latest/download/` with each installer's name in `dalliance-releases`, and the app reads `releases/latest/download/latest-mac.yml` on either platform (the builds share a version), so both follow the newest release on their own.
 
 Publishing there needs the `RELEASES_TOKEN` repository secret: a fine-grained personal access token with access to `dalliance-releases` only and Contents set to read and write. `GITHUB_TOKEN` can't write to another repo.
 
 To put an older build back, delete the newer release in `dalliance-releases` (or mark it as a pre-release), and `latest` falls back to the one before.
 
-Before tagging, it's worth building the DMG locally and checking that the app launches, finds Python, and runs a cell. CI doesn't open the app.
+Before tagging, it's worth building the installers locally and checking that the app launches, finds Python, and runs a cell, on a Mac and on a Windows PC. CI runs the tests on both but doesn't open the app.
 
 ### Install notes
 
-The app isn't notarized, so macOS blocks the first launch. Every release needs to tell users to open System Settings > Privacy & Security and click Open Anyway, once. It also needs to say the app wants Python 3.9 or newer. `.github/release-notes.md` has the wording, and every release in `dalliance-releases` starts from it.
+The app isn't notarized, so macOS blocks the first launch. Every release needs to tell users to open System Settings > Privacy & Security and click Open Anyway, once. The Windows installers aren't signed either, so SmartScreen may say it protected the PC; users click More info, then Run anyway, once. A code signing certificate removes that, and it's on the checklist below. Every release also needs to say the app wants Python 3.9 or newer, from python.org on Windows with Add python.exe to PATH ticked. `.github/release-notes.md` has the wording, and every release in `dalliance-releases` starts from it.
 
 ## Update notices
 
@@ -57,7 +63,7 @@ Releases are ad-hoc signed, so the app can't install an update itself (see the e
 
 1. `Updates` in `electron/updates.ts` fetches `latest-mac.yml` from the latest release in `dalliance-releases` when the app starts, and every six hours after. Only packaged builds check. A release without the file, such as v0.3.0, or a failed request counts as nothing newer.
 2. A later plain `x.y.z` than `app.getVersion()` goes to the page through `onUpdate`. Pre-releases are never offered.
-3. `UpdateBanner` says "Dalliance 0.4.0 is available." Download opens `dalliance.io/download?from=update`, and the user drags the new app over the old one in Applications. It has the same name and app ID, so it replaces the old one, and settings, sign-in and drafts carry over.
+3. `UpdateBanner` says "Dalliance 0.4.0 is available." Download opens `dalliance.io/download?from=update`, which serves the installer for the user's system. On a Mac the user drags the new app over the old one in Applications; on Windows the new installer replaces the old app. It has the same name and app ID, so settings, sign-in and drafts carry over.
 
 The privacy page lists the check, so change both together.
 
@@ -180,3 +186,11 @@ Squirrel.Mac only installs an update whose signature matches the running app's. 
 - [ ] Check the app still finds Python, sets up the managed environment, and runs a cell. That proves the entitlements.
 - [ ] Install the previous signed release, publish a newer one, and check the old one offers the update.
 - [ ] Drop the Open Anyway paragraph from [Install notes](#install-notes), and the row about `hardenedRuntime` from the table at the top.
+
+### Windows code signing
+
+The Windows installers are unsigned, so SmartScreen warns on first run until a signed build has earned a reputation. To sign them:
+
+- [ ] Get a code signing certificate. Azure Trusted Signing is the cheapest route for an individual or small company and needs no hardware token; an OV or EV certificate from a CA works too.
+- [ ] Add its credentials as repository secrets, and set electron-builder's `win.azureSignOptions` (Trusted Signing) or `CSC_LINK` and `CSC_KEY_PASSWORD` (a certificate file) in the `windows` job of `.github/workflows/release.yml`.
+- [ ] Check a signed installer on a Windows PC that never ran Dalliance: the SmartScreen prompt should name the publisher, then go away as downloads build reputation.

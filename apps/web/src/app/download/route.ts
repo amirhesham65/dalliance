@@ -10,12 +10,25 @@ const redis = url && token ? new Redis({ url, token }) : null
 /** The log keeps the newest entries only, so the free plan's storage never fills up */
 const KEEP = 10_000
 
+/**
+ * Which installer: `os` and `arch` when a link names them, otherwise the visitor's system from the user agent. Windows
+ * defaults to x64, which also runs on Arm PCs; browsers don't say which a PC has unless asked
+ */
+function installer(request: NextRequest, os: string | undefined): keyof typeof site.downloads {
+  const params = request.nextUrl.searchParams
+  const windows = (params.get('os') ?? (os === 'Windows' ? 'windows' : 'mac')) === 'windows'
+  if (!windows) return 'mac'
+  return params.get('arch') === 'arm64' ? 'windows-arm64' : 'windows-x64'
+}
+
 export function GET(request: NextRequest) {
   const ua = userAgent(request)
+  const chosen = installer(request, ua.os.name)
   if (redis && !ua.isBot) {
     const h = request.headers
     const entry = {
       t: new Date().toISOString(),
+      installer: chosen,
       from: request.nextUrl.searchParams.get('from'),
       // Vercel's geo headers; the city arrives URL-encoded. No IP is stored
       country: h.get('x-vercel-ip-country'),
@@ -37,7 +50,7 @@ export function GET(request: NextRequest) {
         .catch((error) => console.error('download log failed', error)),
     )
   }
-  return Response.redirect(site.downloadUrl, 307)
+  return Response.redirect(site.downloads[chosen], 307)
 }
 
 /** The page's path when the click came from this site, otherwise only the other site's host, never a query */

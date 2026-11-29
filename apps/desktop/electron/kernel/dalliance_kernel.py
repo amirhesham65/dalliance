@@ -7,20 +7,23 @@ so anything a library prints straight to the real stdout cannot corrupt the prot
 Request:  {"id": "...", "op": "execute", "code": "...", "store": true}
           {"id": "...", "op": "variables"}
           {"id": "...", "op": "environment"}
+          {"op": "interrupt"}   stops the running cell, like SIGINT. Windows can't send the kernel SIGINT
 Replies:  {"id": "...", "type": "output", "output": {...}}   zero or more
           {"id": "...", "type": "done", "ok": true, "executionCount": 3, "durationMs": 12,
            "assigned": [...], "filesRead": {"paths": ["data/orders.csv"], "truncated": false}}
           {"id": "...", "type": "variables", "variables": [...]}
           {"id": "...", "type": "environment", "python": "3.12.4", "packages": [{"name": "pandas", "version": "2.2.3"}]}
 
-Only the writer thread writes to fd 3, and SIGINT raises KeyboardInterrupt only while a cell's
-code runs, so a Stop can neither tear a reply line nor lose a request's last reply.
+Only the writer thread writes to fd 3, and an interrupt raises KeyboardInterrupt only while a cell's
+code runs, so a Stop can neither tear a reply line nor lose a request's last reply. Requests are read on
+their own thread, so an interrupt request is seen while a cell runs.
 
 When IPython is importable, cells run through its InteractiveShell (no ZeroMQ, no ipykernel), so
 magics, top-level await and rich display work. Without it, or with DALLIANCE_KERNEL_NO_IPYTHON=1,
 cells run through plain exec and eval.
 """
 
+import _thread
 import ast
 import base64
 import builtins
@@ -165,6 +168,34 @@ def writer():
 
 
 WRITER = threading.Thread(target=writer, name="dalliance-protocol", daemon=True)
+
+# --- Receiving -----------------------------------------------------------------------------
+
+# Requests are read on their own thread and queued for the main loop, so an interrupt request is seen while
+# a cell runs. That's how Stop works on Windows, which can't deliver SIGINT to the kernel; elsewhere the app
+# sends SIGINT, and both end in on_interrupt(), which only acts while a cell's code runs.
+INBOX = queue.SimpleQueue()
+
+
+def reader():
+    if hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_BLOCK, signal.valid_signals())
+    for line in iter(REQUESTS.readline, ""):
+        if '"interrupt"' in line:
+            try:
+                request = json.loads(line)
+            except json.JSONDecodeError:
+                request = None
+            if isinstance(request, dict) and request.get("op") == "interrupt":
+                # Simulates SIGINT in the main thread, so on_interrupt() decides, with interruptible as it is then
+                if interruptible:
+                    _thread.interrupt_main()
+                continue
+        INBOX.put(line)
+    INBOX.put("")  # stdin closed: the main loop ends
+
+
+READER = threading.Thread(target=reader, name="dalliance-requests", daemon=True)
 
 
 def forked():
@@ -973,16 +1004,17 @@ def run_command(cmd, on_text):
 
 
 def stop_command(process):
-    """SIGINT the command's process group, then SIGKILL it if it hasn't gone within a second."""
+    """SIGINT the command's process group, then SIGKILL it if it hasn't gone within a second. Windows has neither
+    process groups nor SIGKILL, so there the command is terminated at once."""
     global interruptible
     was, interruptible = interruptible, False  # a second Stop mustn't cut this short
     try:
-        for sig in (signal.SIGINT, signal.SIGKILL):
+        for sig in (signal.SIGINT, signal.SIGKILL) if hasattr(os, "killpg") else (None,):
             try:
-                if hasattr(os, "killpg"):
-                    os.killpg(process.pid, sig)
-                else:
+                if sig is None:
                     process.kill()
+                else:
+                    os.killpg(process.pid, sig)
             except OSError:
                 pass
             try:
@@ -1366,13 +1398,14 @@ def main():
     signal.signal(signal.SIGINT, on_interrupt)
     sys.addaudithook(on_audit)
     WRITER.start()
+    READER.start()
     style_matplotlib(chart_theme)
     shell = start_ipython()
     ipython = sys.modules["IPython"].__version__ if shell is not None else None
     send({"id": None, "type": "ready", "python": sys.version.split()[0], "executable": sys.executable, "ipython": ipython})
     try:
         while True:
-            line = REQUESTS.readline()
+            line = INBOX.get()
             if not line:
                 break
             try:

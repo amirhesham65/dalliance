@@ -16,7 +16,7 @@ const inter = (weight: 400 | 500) => readFile(join(process.cwd(), 'node_modules/
 export async function socialCard({
   headline = site.headline,
   tagline = site.tagline,
-  footer = `For Mac · Reproducible${site.zeroDataRetention ? ' · Zero data retention' : ''}`,
+  footer = `For Mac and Windows · Reproducible${site.zeroDataRetention ? ' · Zero data retention' : ''}`,
 }: { headline?: string; tagline?: string; footer?: string } = {}) {
   const [serif, sans, sansMedium] = await Promise.all([geist(), inter(400), inter(500)])
   return new ImageResponse(
