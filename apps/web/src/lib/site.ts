@@ -25,6 +25,9 @@ export const site = {
     'macOS data analysis',
   ],
   status: 'Early preview',
+  // Whether every model call runs with zero data retention. False while the cloud site sets ZERO_DATA_RETENTION=off,
+  // so no page claims it. Turn it on with that variable. See docs/deploying.md and docs/website.md
+  zeroDataRetention: false as boolean,
   // The latest release in the public releases repo, which the release workflow publishes to. See docs/releasing.md
   downloadUrl: 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance.dmg',
 } as const

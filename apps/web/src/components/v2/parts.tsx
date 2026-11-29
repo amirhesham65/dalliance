@@ -40,8 +40,10 @@ export function Download({ from, large = false }: { from: string; large?: boolea
 
 export function Nav() {
   const links = [
-    ['Features', '#features'],
-    ['Models', '#models'],
+    ['How it works', '#how'],
+    ['Reproducibility', '#reproducible'],
+    ['Privacy', '#privacy'],
+    ['Pricing', '#pricing'],
     ['FAQ', '#faq'],
   ] as const
   return (

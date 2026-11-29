@@ -2,12 +2,52 @@ import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { MARK_SQUARES } from '@dalliance/brand/mark'
 import { CoverImage } from '../CoverImage'
-import { InstallCommand } from '../InstallCommand'
 import { formatDate, type Post } from '@/lib/blog'
 import { site } from '@/lib/site'
 import { BigMark, Download, band, h1, h2, serif, wrap } from './parts'
 
 const card = 'demo rounded-xl bg-(--a-bg) text-(--a-fg) shadow-(--a-shadow) font-sans'
+const lede = 'mx-auto mt-4 max-w-[52ch] text-[17px] leading-[1.5] text-pretty text-(--v-muted)'
+
+// Every privacy line reads this one switch, so the page never claims zero data retention while the cloud site has it off
+const zdr = site.zeroDataRetention
+
+/* ------------------------------------------------------------------ Trust strip */
+
+const trust: { glyph: string; title: string; body: string }[] = [
+  { glyph: '~/', title: 'Your files stay on your Mac', body: 'Data, notebooks and every calculation stay on your machine. Only what the assistant reads goes to the model.' },
+  { glyph: '↻', title: 'Rerun with one click', body: "Once a cell works, its code is saved. Reruns use that code with no AI involved, so results don't drift." },
+  zdr
+    ? { glyph: '0', title: 'Zero data retention', body: "Every AI call runs with zero data retention. The model's provider keeps nothing and doesn't train on it." }
+    : { glyph: '.nb', title: 'Anyone can check it', body: 'Notebooks are standard Jupyter files, with the code, the outputs and the package versions inside.' },
+]
+
+/** Three promises right under the hero, before any detail */
+export function TrustStrip() {
+  return (
+    <section aria-label="What you can count on" className="pt-16 sm:pt-24">
+      <ul className={`${wrap} grid gap-4 md:grid-cols-3`}>
+        {trust.map((t) => (
+          <li key={t.title} className="flex gap-5 rounded-[15px] bg-(--v-tile) p-7">
+            <Glyph>{t.glyph}</Glyph>
+            <div>
+              <h2 className="text-[18px] font-semibold text-(--v-ink)">{t.title}</h2>
+              <p className="mt-1.5 text-[15px] leading-[1.55] text-(--v-muted)">{t.body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Glyph({ children }: { children: ReactNode }) {
+  return (
+    <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-(--v-card) font-mono text-[14px] font-medium text-(--v-ink)" aria-hidden>
+      {children}
+    </span>
+  )
+}
 
 /* ------------------------------------------------------------------ Statement */
 
@@ -20,8 +60,8 @@ const floats: Float[] = [
   { x: '70%', y: '6%', dy: 220, r0: 6, r1: -4, node: <span className={chip}><FileGlyph tone="text-(--a-code-f)" />Survival analysis.ipynb</span> },
   { x: '78%', y: '58%', dy: 120, r0: 4, r1: 9, node: <MiniChart /> },
   { x: '4%', y: '62%', dy: 260, r0: -6, r1: 3, node: <MiniPrompt /> },
-  { x: '22%', y: '84%', dy: 90, r0: 3, r1: -5, node: <span className={chip}><FileGlyph tone="text-(--a-warn)" />AGENTS.md</span>, hide: true },
-  { x: '62%', y: '88%', dy: 180, r0: -3, r1: 4, node: <span className={chip}><span className="size-1.5 rounded-full bg-(--a-go)" />Python ready</span>, hide: true },
+  { x: '22%', y: '84%', dy: 90, r0: 3, r1: -5, node: <span className={chip}><FileGlyph tone="text-(--a-warn)" />Project notes</span>, hide: true },
+  { x: '62%', y: '88%', dy: 180, r0: -3, r1: 4, node: <span className={chip}><span className="size-1.5 rounded-full bg-(--a-go)" />Verified, 8 of 8 the same</span>, hide: true },
 ]
 
 /** The big mark with notebook things drifting past it, in place of a feature list */
@@ -79,28 +119,341 @@ function MiniPrompt() {
   )
 }
 
+/* ------------------------------------------------------------------ Tiles */
+
+function Tile({ title, note, className = '', children }: { title: string; note?: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={`relative flex min-h-[380px] flex-col overflow-hidden rounded-[15px] bg-(--v-tile) sm:min-h-[440px] ${className}`}>
+      <div className="grid flex-1 place-items-center p-6 sm:p-10">{children}</div>
+      <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+        <p className="text-[18px] font-medium text-(--v-ink)">{title}</p>
+        {note && <p className="mt-1 max-w-[46ch] text-[15px] leading-[1.5] text-(--v-muted)">{note}</p>}
+      </div>
+    </div>
+  )
+}
+
+function Step({ tone = 'text-(--a-faint)', children }: { tone?: string; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-2.5">
+      <span className={`mt-[3px] ${tone}`}>
+        <svg viewBox="0 0 12 12" className="size-3 fill-current" aria-hidden>
+          <circle cx="6" cy="6" r="3" />
+        </svg>
+      </span>
+      {children}
+    </li>
+  )
+}
+
+function Row({ k, v, tone = '' }: { k: string; v: ReactNode; tone?: string }) {
+  return (
+    <p className="flex items-center justify-between gap-4 rounded-lg bg-(--a-raised) px-3 py-2">
+      <span className="text-(--a-muted)">{k}</span>
+      <span className={`text-right tabular-nums ${tone}`}>{v}</span>
+    </p>
+  )
+}
+
+/* ------------------------------------------------------------------ Reproducible */
+
+/** The core promise for researchers: a result is code, and code reruns the same */
+export function Reproducible() {
+  return (
+    <section id="reproducible" aria-labelledby="reproducible-h" className={`${band} scroll-mt-16`}>
+      <div className={wrap}>
+        <div className="text-center">
+          <h2 id="reproducible-h" className={h1}>
+            Rerun it next year.
+            <br />
+            Get the same numbers.
+          </h2>
+          <p className={lede}>The AI writes the code once. After that it&apos;s ordinary Python, saved in your notebook, and it reruns without asking a model anything.</p>
+        </div>
+
+        <div className="mt-14 grid gap-4 sm:mt-24 lg:grid-cols-3">
+          <Tile title="Verify the whole notebook" note="One click restarts Python and reruns every cell from a clean start, the way a colleague would. It tells you what changed.">
+            <div className={`${card} w-full max-w-[300px] p-5 text-[13px]`}>
+              <p className="font-medium">Restart Python and rerun every cell</p>
+              <p className="mt-1 text-[12px] text-(--a-muted)">Saved code only. No AI calls.</p>
+              <div className="mt-4 space-y-2">
+                {[
+                  ['Same', 7, 'bg-(--a-go)'],
+                  ['Changed', 1, 'bg-(--a-warn)'],
+                  ['Failed', 0, 'bg-(--a-border)'],
+                ].map(([label, n, dot]) => (
+                  <p key={String(label)} className="flex items-center justify-between rounded-lg bg-(--a-raised) px-3 py-2">
+                    <span className="flex items-center gap-2">
+                      <span className={`size-2 rounded-full ${dot}`} />
+                      {label}
+                    </span>
+                    <span className="tabular-nums">{n}</span>
+                  </p>
+                ))}
+              </div>
+              <p className="mt-3 text-[11.5px] leading-[1.45] text-(--a-warn)">Cell 5 draws a random sample with no fixed seed.</p>
+            </div>
+          </Tile>
+
+          <Tile title="Results don&apos;t drift" note="A working cell reruns its saved code. Models can change and your numbers won&apos;t. Only a new question asks the AI again.">
+            <div className={`${card} w-full max-w-[300px] p-5 text-[13px]`}>
+              <p className="text-[11px] text-(--a-faint)">[3]</p>
+              <p className="font-medium">Median survival by arm</p>
+              <div className="mt-4 space-y-2 text-[12.5px]">
+                <Row k="Ran" v="Saved code" />
+                <Row k="AI calls" v="None" tone="text-(--a-go)" />
+                <Row k="Result" v="Same as last time" tone="text-(--a-go)" />
+              </div>
+            </div>
+          </Tile>
+
+          <Tile title="Versions and files on record" note="The notebook notes the Python and package versions it ran with, and a fingerprint of each data file. Verify checks them first.">
+            <div className={`${card} w-full max-w-[300px] p-5 font-mono text-[11.5px] leading-[1.7]`}>
+              <p className="text-(--a-faint)">Ran with</p>
+              <p className="mt-1 flex justify-between"><span>Python</span><span className="text-(--a-muted)">3.12.4</span></p>
+              <p className="flex justify-between"><span>pandas</span><span className="text-(--a-muted)">2.2.3</span></p>
+              <p className="flex justify-between"><span>lifelines</span><span className="text-(--a-muted)">0.30.0</span></p>
+              <p className="mt-3 text-(--a-faint)">Read</p>
+              <p className="mt-1 flex justify-between"><span>patients.csv</span><span className="text-(--a-muted)">48 KB · 9f86d0…</span></p>
+              <p className="mt-3 flex items-center gap-2 font-sans text-[12px] text-(--a-go)">
+                <span className="size-1.5 rounded-full bg-(--a-go)" />
+                Matches this Mac
+              </p>
+            </div>
+          </Tile>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+          <Tile title="A record of how each cell was made" note="Saved inside the file: your question, the model that answered, each attempt and the files it read.">
+            <div className={`${card} w-full max-w-[320px] p-5 text-[12.5px]`}>
+              <div className="space-y-2">
+                <Row k="Question" v="Survival by arm, from first dose" />
+                <Row k="Model" v="Claude Sonnet 5.5" />
+                <Row k="Attempts" v="2, the first failed" />
+                <Row k="Read" v="patients.csv" />
+              </div>
+            </div>
+          </Tile>
+
+          <Tile title="Your statistician can check it" note="Notebooks are ordinary Jupyter files. Send one to a reviewer or archive it with your data, and it opens with the code, outputs and versions inside.">
+            <div className="flex w-full max-w-[520px] flex-col items-center gap-5 sm:flex-row sm:gap-8">
+              <span className={`${card} flex w-max shrink-0 items-center gap-2 px-3.5 py-2.5 text-[13px] font-medium`}>
+                <FileGlyph tone="text-(--a-code-f)" />
+                Survival analysis.ipynb
+              </span>
+              <ul className={`${card} w-full max-w-[240px] space-y-2 p-4 text-[12.5px]`}>
+                {['The code that ran', 'Every table and chart', 'Package versions', 'How each cell was made'].map((x) => (
+                  <li key={x} className="flex items-center gap-2.5">
+                    <span className="text-(--a-go)">✓</span>
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Tile>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ Careful */
+
+/** How the assistant behaves while it works: it tests, reads your notes, looks at the data and at its own charts */
+export function Careful() {
+  return (
+    <section id="features" aria-labelledby="careful-h" className={`${band} scroll-mt-16`}>
+      <div className={wrap}>
+        <div className="text-center">
+          <h2 id="careful-h" className={h1}>
+            Careful with your analysis.
+          </h2>
+          <p className={lede}>Nothing lands in your notebook until it has run and worked. When it had to guess, it says so.</p>
+        </div>
+        <div className="mt-14 grid gap-4 sm:mt-24 lg:grid-cols-2">
+          <Tile title="Runs until it works" note="It runs its own code, reads the error and fixes it before you see anything.">
+            <div className="w-full max-w-[320px] space-y-3 font-sans">
+              <p className={`${card} ml-auto w-fit max-w-[240px] px-4 py-2.5 text-[13px]`}>Survival by arm, from first dose</p>
+              <ul className="demo space-y-2 px-1 text-[12.5px] text-(--a-muted)">
+                <Step>Read patients.csv, 412 rows</Step>
+                <Step tone="text-(--a-warn)">Tried it: there is no column called dose_date</Step>
+                <Step>Checked the columns, found first_dose</Step>
+                <Step tone="text-(--a-go)">Ran it again. The cell works.</Step>
+              </ul>
+            </div>
+          </Tile>
+          <Tile title="Follows your project notes" note="Write down how your study works in a plain text file in the project folder. It reads it before every cell.">
+            <div className="relative w-full max-w-[300px]">
+              <div className={`${card} p-5 text-[12.5px] leading-[1.7]`}>
+                <p className="text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">Project notes</p>
+                <p className="mt-2">Months are from randomisation, not diagnosis.</p>
+                <p className="mt-1">Exclude site 14, it closed early.</p>
+                <p className="mt-1">Plots use the arm colours.</p>
+              </div>
+              <span className={`${card} absolute -bottom-5 left-6 flex items-center gap-2 px-3 py-2 text-[12px] shadow-(--a-pop-shadow)`}>
+                <span className="size-1.5 rounded-full bg-(--a-go)" />
+                Read before every cell
+              </span>
+            </div>
+          </Tile>
+          <Tile title="Looks before it writes" note="It checks the data first. Those quick looks stay out of your notebook, and only the code that answers goes in the cell.">
+            <pre className={`${card} w-full max-w-[300px] overflow-hidden p-4 font-mono text-[11.5px] leading-[1.7]`}>
+              <span className="text-(--a-faint)">{'>>> '}</span>
+              {`df['arm'].value_counts()`}
+              <span className="mt-2 block text-(--a-muted)">{`New regimen    206
+Standard care  206`}</span>
+            </pre>
+          </Tile>
+          <Tile title="Checks its own charts" note="It looks at every chart it draws and fixes one that doesn&apos;t show what you asked for.">
+            <div className={`${card} w-full max-w-[300px] p-4`}>
+              <MiniChartWide />
+              <p className="mt-3 flex items-start gap-2 text-[12px] leading-[1.45] text-(--a-muted)">
+                <span className="mt-[5px] size-1.5 shrink-0 rounded-full bg-(--a-go)" />
+                Relabelled the x axis in months to match your notes.
+              </p>
+            </div>
+          </Tile>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function MiniChartWide() {
+  return (
+    <svg viewBox="0 0 260 110" className="w-full" fill="none" strokeWidth="1.8" aria-hidden>
+      <path d="M8 10 H40 V22 H76 V34 H112 V46 H150 V56 H196 V64 H252" className="stroke-(--a-code-f)" />
+      <path d="M8 10 H30 V30 H62 V48 H92 V62 H134 V74 H178 V82 H252" className="stroke-(--a-code-n)" />
+      <path d="M8 96.5 H252" className="stroke-(--a-border)" />
+      {[0, 6, 12, 18, 24].map((m, i) => (
+        <text key={m} x={8 + i * 61} y="108" className="fill-(--a-faint) text-[8px]">
+          {m}
+        </text>
+      ))}
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ Privacy */
+
+const onMac = ['Your data files', 'Your notebooks', 'Python and every calculation', 'Results and charts']
+const sent = ['Your question', 'Column names and table sizes', 'Up to 15 rows of a table it prints', 'Charts it draws, so it can check them', 'Files it opens in your project folder']
+
+/** Exactly what goes where, so nobody has to take "private" on trust */
+export function Privacy() {
+  return (
+    <section id="privacy" aria-labelledby="privacy-h" className={`${band} scroll-mt-16`}>
+      <div className={wrap}>
+        <div className="text-center">
+          <h2 id="privacy-h" className={h1}>
+            What leaves your Mac.
+          </h2>
+          <p className={lede}>
+            {zdr ? "Less than you'd think, and the model keeps none of it." : "Less than you'd think. Here is exactly what goes where."}
+          </p>
+        </div>
+
+        <div className="mt-14 grid items-stretch gap-4 sm:mt-20 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <Column title="Stays on your Mac" foot="Never uploaded.">
+            {onMac.map((x) => (
+              <Item key={x}>{x}</Item>
+            ))}
+          </Column>
+          <Arrow />
+          <Column title="Sent with each prompt" foot="Only while it works on a cell you asked for.">
+            {sent.map((x) => (
+              <Item key={x}>{x}</Item>
+            ))}
+          </Column>
+          <Arrow />
+          <Column title="At the model" foot={zdr ? 'No training on your data.' : 'Through Dalliance Cloud.'}>
+            {zdr ? (
+              <p className="text-[16px] leading-[1.55] text-(--v-ink)">
+                Every call runs with <strong className="font-semibold">zero data retention</strong>. The provider answers and keeps nothing.
+              </p>
+            ) : (
+              <p className="text-[16px] leading-[1.55] text-(--v-ink)">The model&apos;s provider, such as Anthropic, Google or OpenAI, answers under its API terms.</p>
+            )}
+          </Column>
+        </div>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-[15px] bg-(--v-tile) p-8">
+            <h3 className="text-[18px] font-semibold text-(--v-ink)">What Dalliance keeps</h3>
+            <p className="mt-2 text-[16px] leading-[1.6] text-(--v-muted)">
+              Your email, your plan, and for each AI call the model and what it cost. Never your prompt or the answer. The app sends no analytics or crash reports.
+            </p>
+          </div>
+          <div className="rounded-[15px] bg-(--v-tile) p-8">
+            <h3 className="text-[18px] font-semibold text-(--v-ink)">Working with patient data?</h3>
+            <p className="mt-2 text-[16px] leading-[1.6] text-(--v-muted)">
+              Use de-identified data. Dalliance has no HIPAA business associate agreement today, so keep identifiable health information out of the tables and files the assistant reads.
+            </p>
+          </div>
+        </div>
+        <p className="mx-auto mt-8 max-w-[80ch] text-center text-[13px] leading-[1.6] text-(--v-muted)">
+          Services involved: Vercel hosts Dalliance Cloud and its AI gateway, the model&apos;s provider answers the prompt, Convex keeps accounts and usage, Polar takes payments, and Resend sends sign-in emails.{' '}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-(--v-ink)">
+            Privacy policy
+          </Link>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+function Column({ title, foot, children }: { title: string; foot: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col rounded-[15px] bg-(--v-tile) p-8">
+      <h3 className="text-[13px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">{title}</h3>
+      <ul className="mt-5 flex-1 space-y-3">{children}</ul>
+      <p className="mt-6 text-[14px] text-(--v-muted)">{foot}</p>
+    </div>
+  )
+}
+
+function Item({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3 text-[16px] leading-[1.45] text-(--v-ink)">
+      <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-(--v-ink)" />
+      {children}
+    </li>
+  )
+}
+
+function Arrow() {
+  return (
+    <div className="grid place-items-center py-1 text-(--v-faint) lg:py-0" aria-hidden>
+      <svg viewBox="0 0 24 24" className="size-6 rotate-90 lg:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M4 12h15M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  )
+}
+
 /* ------------------------------------------------------------------ Prompts */
 
-type Art = 'line' | 'bars' | 'table' | 'dots'
-const prompts: [string, Art][] = [
-  ['Kaplan-Meier curves by arm', 'line'],
-  ['Clean the survey export', 'table'],
-  ['Which sites enrol slowest?', 'bars'],
-  ['Fit a mixed model for visits', 'dots'],
-  ['Flag duplicate patient IDs', 'table'],
-  ['Weekly enrolment by country', 'bars'],
-  ['Hazard ratio, adjusted for age', 'dots'],
-  ['Compare arms with a log-rank test', 'line'],
-  ['Summarise the missing values', 'table'],
+type Art = 'line' | 'bars' | 'table' | 'dots' | 'curve'
+const prompts: [string, string, Art][] = [
+  ['Clinical', 'Kaplan-Meier curves by arm', 'line'],
+  ['Lab', 'Fit a dose-response curve and report the IC50', 'curve'],
+  ['Genomics', 'Volcano plot of the differential expression results', 'dots'],
+  ['Lab', 'qPCR fold change with ΔΔCt, against GAPDH', 'bars'],
+  ['Survey', 'Clean the survey export and flag duplicates', 'table'],
+  ['Statistics', 't-test or Mann-Whitney? Check the data first', 'bars'],
+  ['Lab', 'Normalise the plate reader data to the controls', 'table'],
+  ['Clinical', 'Hazard ratio, adjusted for age and sex', 'dots'],
+  ['Genomics', 'Top 20 genes by adjusted p-value', 'table'],
+  ['Epidemiology', 'Weekly cases by region, with a 7-day average', 'line'],
 ]
 
-/** Example prompts drifting past, as a hint of what a first cell can say */
+/** Example prompts across life science, drifting past as a hint of what a first cell can say */
 export function Prompts() {
   return (
     <section aria-labelledby="prompts" className={band}>
       <div className={`${wrap} flex items-end justify-between gap-6`}>
         <h2 id="prompts" className={h2}>
-          Start from a question.
+          Start from your question.
         </h2>
         <a href="#demo" className="shrink-0 text-[16px] font-medium text-(--v-muted) transition-colors hover:text-(--v-ink)">
           Try the demo
@@ -108,12 +461,13 @@ export function Prompts() {
       </div>
       <div className="mt-14 overflow-hidden">
         <ul className="v2-marquee flex w-max gap-5 pl-5">
-          {[...prompts, ...prompts].map(([text, art], i) => (
+          {[...prompts, ...prompts].map(([field, text, art], i) => (
             <li key={i} aria-hidden={i >= prompts.length} className="w-[260px] shrink-0 sm:w-[300px]">
               <div className="grid h-[190px] place-items-center rounded-[30px] bg-(--v-tile) px-8 sm:h-[210px]">
                 <PromptArt art={art} />
               </div>
-              <p className="mt-4 px-2 text-[15px] font-medium text-(--v-ink)">{text}</p>
+              <p className="mt-4 px-2 text-[12px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">{field}</p>
+              <p className="mt-1 px-2 text-[15px] font-medium text-(--v-ink)">{text}</p>
             </li>
           ))}
         </ul>
@@ -149,129 +503,21 @@ function PromptArt({ art }: { art: Art }) {
         <path d="M8 74 L172 12" className="stroke-(--a-code-n)" strokeWidth="1.5" strokeDasharray="3 3" />
       </svg>
     )
+  if (art === 'curve')
+    return (
+      <svg viewBox="0 0 180 90" className={box} fill="none" aria-hidden>
+        <path d="M6 80 C60 80, 70 12, 120 10 S170 10, 176 10" className="stroke-(--a-code-f)" strokeWidth="2" />
+        {[[14, 79], [40, 76], [62, 62], [80, 40], [98, 22], [124, 12], [156, 10]].map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r="3" className="fill-(--a-code-n)" />
+        ))}
+        <path d="M80 86 V40" className="stroke-(--a-border)" strokeDasharray="2 3" />
+      </svg>
+    )
   return (
     <svg viewBox="0 0 180 90" className={box} fill="none" strokeWidth="2" aria-hidden>
       <path d="M4 8 H30 V18 H60 V28 H92 V38 H128 V46 H176" className="stroke-(--a-code-f)" />
       <path d="M4 8 H22 V26 H46 V42 H72 V56 H108 V66 H176" className="stroke-(--a-code-n)" />
     </svg>
-  )
-}
-
-/* ------------------------------------------------------------------ Bento */
-
-function Tile({ title, className = '', children }: { title: string; className?: string; children: ReactNode }) {
-  return (
-    <div className={`relative flex min-h-[380px] flex-col overflow-hidden rounded-[15px] bg-(--v-tile) sm:min-h-[460px] ${className}`}>
-      <div className="grid flex-1 place-items-center p-6 pb-16 sm:p-10 sm:pb-20">{children}</div>
-      <p className="absolute bottom-6 left-6 text-[18px] font-medium text-(--v-muted) sm:left-8">{title}</p>
-    </div>
-  )
-}
-
-/** The notebook features that keep an analysis honest, as a grid of tiles */
-export function Bento() {
-  return (
-    <section id="features" aria-labelledby="bento" className={`${band} scroll-mt-16`}>
-      <div className={wrap}>
-        <h2 id="bento" className={`${h1} text-center`}>
-          Built for real analysis.
-        </h2>
-        <div className="mt-14 grid gap-4 sm:mt-24 lg:grid-cols-3">
-          <Tile title="Runs until it works">
-            <div className="w-full max-w-[320px] space-y-3 font-sans">
-              <p className={`${card} ml-auto w-fit max-w-[240px] px-4 py-2.5 text-[13px]`}>Survival by arm, from first dose</p>
-              <ul className="demo space-y-2 px-1 text-[12.5px] text-(--a-muted)">
-                <Step>Read patients.csv, 412 rows</Step>
-                <Step tone="text-(--a-warn)">Ran it: KeyError &apos;dose_date&apos;</Step>
-                <Step>Checked the columns, found first_dose</Step>
-                <Step tone="text-(--a-go)">Ran it again. The cell works.</Step>
-              </ul>
-            </div>
-          </Tile>
-          <Tile title="Verify">
-            <div className={`${card} w-full max-w-[300px] p-5 text-[13px]`}>
-              <p className="font-medium">Restart Python and rerun every cell</p>
-              <p className="mt-1 text-[12px] text-(--a-muted)">Saved code only. No model calls.</p>
-              <div className="mt-4 space-y-2">
-                {[
-                  ['Same', 7, 'bg-(--a-go)'],
-                  ['Changed', 1, 'bg-(--a-warn)'],
-                  ['Failed', 0, 'bg-(--a-border)'],
-                ].map(([label, n, dot]) => (
-                  <p key={String(label)} className="flex items-center justify-between rounded-lg bg-(--a-raised) px-3 py-2">
-                    <span className="flex items-center gap-2">
-                      <span className={`size-2 rounded-full ${dot}`} />
-                      {label}
-                    </span>
-                    <span className="tabular-nums">{n}</span>
-                  </p>
-                ))}
-              </div>
-            </div>
-          </Tile>
-          <Tile title="Reads your brief">
-            <div className="relative w-full max-w-[300px]">
-              <div className={`${card} p-5 font-mono text-[11.5px] leading-[1.7]`}>
-                <p className="text-(--a-faint)"># AGENTS.md</p>
-                <p className="mt-2">Months are from randomisation, not diagnosis.</p>
-                <p className="mt-1">Exclude site 14, it closed early.</p>
-                <p className="mt-1">Plots use the arm colours.</p>
-              </div>
-              <span className={`${card} absolute -bottom-5 left-6 flex items-center gap-2 px-3 py-2 text-[12px] shadow-(--a-pop-shadow)`}>
-                <span className="size-1.5 rounded-full bg-(--a-go)" />
-                Read before every cell
-              </span>
-            </div>
-          </Tile>
-        </div>
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-          <Tile title="Saves as .ipynb">
-            <div className="flex w-full max-w-[560px] flex-col items-center gap-5 sm:flex-row sm:gap-8">
-              <span className={`${card} flex w-max shrink-0 items-center gap-2 px-3.5 py-2.5 text-[13px] font-medium`}>
-                <FileGlyph tone="text-(--a-code-f)" />
-                Survival analysis.ipynb
-              </span>
-              <div className="w-full max-w-[300px] space-y-3">
-                <pre className={`${card} overflow-hidden p-4 font-mono text-[11px] leading-[1.7] text-(--a-muted)`}>
-                  {`{
-  "nbformat": 4,
-  "cells": [ … ],
-  "metadata": {
-    "dalliance": { … }
-  }
-}`}
-                </pre>
-                <p className="px-1 text-[13px] text-(--v-muted)">Opens in Jupyter as it is. Nothing to export.</p>
-              </div>
-            </div>
-          </Tile>
-          <Tile title="Looks before it writes">
-            <div className="w-full max-w-[300px] space-y-3">
-              <pre className={`${card} overflow-hidden p-4 font-mono text-[11.5px] leading-[1.7]`}>
-                <span className="text-(--a-faint)">{'>>> '}</span>
-                {`df['arm'].value_counts()`}
-                <span className="mt-2 block text-(--a-muted)">{`New regimen    206
-Standard care  206`}</span>
-              </pre>
-              <p className="px-1 text-[13px] text-(--v-muted)">Quick checks on the data stay out of your notebook. Only the code that answers goes in the cell.</p>
-            </div>
-          </Tile>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function Step({ tone = 'text-(--a-faint)', children }: { tone?: string; children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-2.5">
-      <span className={`mt-[3px] ${tone}`}>
-        <svg viewBox="0 0 12 12" className="size-3 fill-current" aria-hidden>
-          <circle cx="6" cy="6" r="3" />
-        </svg>
-      </span>
-      {children}
-    </li>
   )
 }
 
@@ -284,10 +530,8 @@ export function Models() {
         <h2 id="models-h" className={h1}>
           Every major model. No keys.
         </h2>
-        <p className="mx-auto mt-4 max-w-[46ch] text-[17px] leading-[1.5] text-(--v-muted)">
-          Claude, Gemini, GPT and more run through Dalliance Cloud on your plan, paid for in credits.
-        </p>
-        <div className="mt-14 grid min-h-[380px] place-items-center rounded-[30px] bg-(--v-tile) px-6 py-16 sm:mt-20">
+        <p className={lede}>Claude, Gemini, GPT and more run through Dalliance Cloud on your plan. Pick one in Settings, or keep the default.</p>
+        <div className="mt-14 grid min-h-[340px] place-items-center rounded-[30px] bg-(--v-tile) px-6 py-16 sm:mt-20">
           <div className="flex flex-col items-center gap-10">
             <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-4 text-[28px] font-bold tracking-[-0.02em] text-(--v-ink) sm:text-[36px]">
               <li>Anthropic</li>
@@ -300,14 +544,7 @@ export function Models() {
               </li>
               <li>OpenAI</li>
             </ul>
-            <ul className="flex max-w-[640px] flex-wrap justify-center gap-2">
-              {['Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5', 'Gemini 4 Neon', 'Gemini 3.8 Flash', 'GPT-6.2 Sol', 'GPT-6.1 Terra'].map((m) => (
-                <li key={m} className="rounded-full bg-(--v-card) px-3.5 py-1.5 text-[13px] font-medium text-(--v-soft) shadow-(--v-card-shadow)">
-                  {m}
-                </li>
-              ))}
-            </ul>
-            <p className="max-w-[44ch] text-[14px] text-(--v-muted)">Sign in with your email. There are no API keys to manage, and the app sends no telemetry.</p>
+            <p className="max-w-[44ch] text-[14px] text-(--v-muted)">Sign in with your email. There are no API keys or provider accounts to set up.</p>
           </div>
         </div>
       </div>
@@ -318,12 +555,12 @@ export function Models() {
 /* ------------------------------------------------------------------ What it is not */
 
 const nots: { title: string; sub: string; body: string; glyph: string }[] = [
-  { title: 'Not a chat', sub: 'A notebook you can rerun', glyph: '[ ]', body: 'Each answer stays next to its code and its outputs, in cells you can rerun top to bottom tomorrow, or next year.' },
-  { title: 'Not a black box', sub: 'Every line in view', glyph: '</>', body: 'Every cell has a Code tab with the exact Python that ran. Edit it yourself and your version stays.' },
-  { title: 'Not in the cloud', sub: 'Python runs on your Mac', glyph: '~/', body: 'Your notebooks and the Python kernel stay on your machine. Only your prompt and the context the agent reads go to the model, through Dalliance Cloud.' },
-  { title: 'Not locked in', sub: 'Plain .ipynb files', glyph: '.nb', body: 'Notebooks save as standard nbformat 4. Open them in Jupyter, put them in git, send them to a colleague.' },
-  { title: 'Not another API bill', sub: 'One plan', glyph: '$', body: 'Pro is $19.99 a month and includes the models. No API keys, no accounts with each provider.' },
-  { title: 'Not finished', sub: 'Early preview', glyph: '0.4', body: 'Expect rough edges. Because the notebooks are plain files, trying it costs you nothing you cannot take with you.' },
+  { title: 'Not a chat', sub: 'A notebook you can rerun', glyph: '[ ]', body: 'Each answer stays next to its code and its results, in cells you can rerun top to bottom tomorrow, or next year.' },
+  { title: 'Not a coding course', sub: 'No Python needed', glyph: 'Aa', body: "You never have to read the code. It's there for when you, a reviewer or a statistician want to check it." },
+  { title: 'Not a black box', sub: 'Assumptions underlined', glyph: '</>', body: 'Every answer underlines what it assumed. Click one to pick another reading, and it rewrites the cell.' },
+  { title: 'Not in the cloud', sub: 'Python runs on your Mac', glyph: '~/', body: 'Your files, notebooks and calculations stay on your machine. Only what the assistant reads goes to the model.' },
+  { title: 'Not locked in', sub: 'Standard Jupyter files', glyph: '.nb', body: "Open your notebooks in Jupyter, archive them with your data, or send them to a colleague who doesn't use Dalliance." },
+  { title: 'Not another API bill', sub: 'One plan', glyph: '$', body: 'Pro is $19.99 a month and includes the AI. No API keys and no accounts with each provider.' },
 ]
 
 export function NotCards() {
@@ -337,9 +574,7 @@ export function NotCards() {
           {nots.map((n) => (
             <article key={n.title} className="mb-4 break-inside-avoid rounded-[15px] bg-(--v-tile) p-8">
               <header className="flex items-center gap-5">
-                <span className="grid size-[58px] shrink-0 place-items-center rounded-full bg-(--v-card) font-mono text-[14px] font-medium text-(--v-ink)" aria-hidden>
-                  {n.glyph}
-                </span>
+                <Glyph>{n.glyph}</Glyph>
                 <div>
                   <h3 className={`${serif} text-[21px] leading-[1.25] text-(--v-ink)`}>{n.title}</h3>
                   <p className="text-[16px] text-(--v-muted)">{n.sub}</p>
@@ -354,28 +589,84 @@ export function NotCards() {
   )
 }
 
+/* ------------------------------------------------------------------ Pricing */
+
+const included = [
+  'Claude, Gemini, GPT and more',
+  '$10 of AI use each month, as 1,000 credits',
+  'See what each cell cost, if you turn it on',
+  'Cancel any time from the app',
+  'Polar handles checkout, invoices and sales tax',
+]
+
+export function Pricing() {
+  return (
+    <section id="pricing" aria-labelledby="pricing-h" className={`${band} scroll-mt-16`}>
+      <div className={`${wrap} text-center`}>
+        <h2 id="pricing-h" className={h1}>
+          One plan.
+        </h2>
+        <p className={lede}>Download the app, sign in with your email and subscribe when you&apos;re ready.</p>
+        <div className="mx-auto mt-14 max-w-[460px] rounded-[30px] bg-(--v-tile) p-8 text-left sm:mt-20 sm:p-10">
+          <p className="text-[18px] font-semibold text-(--v-ink)">Pro</p>
+          <p className="mt-3 flex items-baseline gap-2">
+            <span className={`${serif} text-[56px] leading-none tracking-[-0.03em] text-(--v-ink)`}>$19.99</span>
+            <span className="text-[16px] text-(--v-muted)">a month</span>
+          </p>
+          <ul className="mt-8 space-y-3.5">
+            {included.map((x) => (
+              <li key={x} className="flex items-start gap-3 text-[16px] leading-[1.45] text-(--v-ink)">
+                <span className="text-(--v-muted)">✓</span>
+                {x}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-9">
+            <Download from="v2-pricing" large />
+          </div>
+          <p className="mt-5 text-[13px] leading-[1.55] text-(--v-muted)">Prices in US dollars. A credit is about a cent of AI use. When a month&apos;s credits run out, prompts pause until the next month, and saved cells still rerun.</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /* ------------------------------------------------------------------ FAQ */
 
 const faqs: [string, ReactNode][] = [
   [
-    'What is Dalliance for?',
-    'Analysing data in a notebook without writing every line yourself. You describe a cell in plain language, the agent writes the Python, runs it on a local kernel, fixes it until it works and keeps the code.',
+    'Do I need to know how to code?',
+    'No. You describe each step in plain English, and Dalliance writes the Python, runs it and shows you the answer, the table and the chart. The code is always there if you or a colleague want to read it, but you never have to.',
   ],
   [
-    'How is this different from a chat assistant or Jupyter with AI?',
-    'The agent runs and checks its own code before anything lands in your notebook, writes down how it read your prompt with every assumption underlined, and asks you when a wrong guess would change the result. An unchanged cell reruns its saved code without calling a model.',
+    'Will my results change if the AI changes?',
+    'No. Once a cell works, its code is saved in the notebook, and rerunning the cell runs that code with no AI involved. The AI is only asked again when you change the question or correct one of its assumptions.',
   ],
-  ['What does it cost?', 'Models run on a Dalliance plan. Pro is $19.99 a month and includes 1,000 credits of model use each month, where a credit is about a cent. Polar handles checkout and invoices, and Dalliance never sees your card.'],
   [
-    'What do I need to run it?',
-    'A Mac, Python and a Dalliance account. Notebook cells need Python 3.9 or newer, and Dalliance can set up a private environment with pandas, NumPy and matplotlib for you.',
+    'How do I know the analysis is right?',
+    'It runs and fixes its own code before anything reaches your notebook, asks you when a guess would change the result, and underlines every assumption in its answer. Verify then reruns the whole notebook from a clean start and tells you what changed. You still own the conclusions. It is a careful assistant, not a statistician.',
+  ],
+  [
+    'Can a statistician or reviewer check my work?',
+    'Yes. Notebooks are ordinary Jupyter files. They hold the code that ran, every result, the package versions and a fingerprint of each data file, so anyone with Jupyter can open and rerun them.',
   ],
   [
     'Where does my data go?',
-    "Your notebooks and the Python kernel stay on your Mac. Your prompt and the notebook context the agent reads go through Dalliance Cloud to the model's provider. For each call Dalliance records the model and what it cost, never the prompt or the answer. The app sends no telemetry.",
+    `Your data files, notebooks and Python stay on your Mac. With each prompt the assistant sends your question and what it reads: column names, up to 15 rows of any table it prints, the charts it draws and any file it opens. These go through Dalliance Cloud to the model's provider${zdr ? ' with zero data retention, so the provider keeps nothing' : ''}. Dalliance records the model and the cost of each call, never the prompt or the answer.`,
   ],
-  ['Can I edit the code it writes?', 'Yes. Every cell has a Code tab. Edit it and your version stays; the agent only regenerates when you change the prompt or correct an assumption.'],
-  ['Can I open my notebooks in Jupyter?', 'Yes. Notebooks save as ordinary .ipynb files. Dalliance keeps its own fields under metadata, so Jupyter opens them unchanged.'],
+  [
+    'Can I use it with patient data?',
+    "Use de-identified data. Dalliance has no HIPAA business associate agreement today, so identifiable health information shouldn't be in the tables or files the assistant reads. If your institution needs a data processing agreement, get in touch first.",
+  ],
+  [
+    'What do I need to run it?',
+    "A Mac with Python 3.9 or newer, and a Dalliance account. On first launch Dalliance finds your Python and installs pandas, NumPy, SciPy, statsmodels, matplotlib and seaborn into a private environment, so it doesn't touch anything else on your Mac.",
+  ],
+  [
+    'What does it cost?',
+    'Pro is $19.99 a month and includes $10 of AI use, as 1,000 credits. You can turn on a cost display that shows the credits each cell used. Cancel any time from the app.',
+  ],
+  ['Can I edit the code it writes?', 'Yes. Every cell has its code a click away. Edit it and your version stays. The assistant only rewrites a cell when you change the question or correct an assumption.'],
 ]
 
 export function Faq() {
@@ -474,12 +765,12 @@ export function Closing() {
         <DotMark className="absolute right-[18%] bottom-0 h-[24%] max-sm:hidden" scale={2} />
         <div className="relative flex min-h-[420px] flex-col items-center justify-center px-6 py-20 text-center sm:min-h-[520px]">
           <h2 id="closing" className={`${serif} max-w-[16ch] text-[40px] leading-[1.08] tracking-[-0.03em] text-balance text-(--v-ink) sm:text-[56px]`}>
-            Write the question. Keep the code.
+            Ask the question. Keep the proof.
           </h2>
           <div className="mt-8">
             <Download from="v2-end" large />
           </div>
-          <InstallCommand centred />
+          <p className="mt-4 text-[13px] text-(--v-muted)">For Mac, with Python 3.9 or newer.</p>
         </div>
       </div>
     </section>
@@ -490,9 +781,9 @@ export function Closing() {
 
 export function Footer() {
   const groups: [string, [string, string, boolean?][]][] = [
-    ['Product', [['Features', '#features'], ['Models', '#models'], ['FAQ', '#faq'], ['Download for Mac', '/download?from=v2-footer']]],
-    ['Resources', [['Blog', '/blog'], ['RSS feed', '/blog/rss.xml'], ['Install script', '/install.sh'], ['Releases', 'https://github.com/amirhesham65/dalliance-releases/releases', true]]],
-    ['Information', [['Privacy', '/privacy'], ['Current site', '/']]],
+    ['Product', [['How it works', '#how'], ['Reproducibility', '#reproducible'], ['Privacy', '#privacy'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Download for Mac', '/download?from=v2-footer']]],
+    ['Resources', [['Blog', '/blog'], ['RSS feed', '/blog/rss.xml'], ['Releases', 'https://github.com/amirhesham65/dalliance-releases/releases', true]]],
+    ['Information', [['Privacy policy', '/privacy'], ['Current site', '/']]],
   ]
   return (
     <footer className="overflow-hidden px-6 pt-16 sm:px-8 sm:pt-24">
