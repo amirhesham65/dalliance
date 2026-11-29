@@ -5,7 +5,6 @@ import { Demo } from '@/components/demo/Demo'
 import { Showcase } from '@/components/v2/Showcase'
 import { Articles, Careful, Closing, Faq, Footer, Models, NotCards, Pricing, Privacy, Prompts, Reproducible, Statement, TrustStrip } from '@/components/v2/Sections'
 import { BigMark, Download, Nav, band, h1, serif, wrap } from '@/components/v2/parts'
-import { DevMotionSwitch } from '@/components/v2/DevMotionSwitch'
 import { listPosts } from '@/lib/blog'
 import { site } from '@/lib/site'
 
@@ -82,7 +81,6 @@ export default async function V2() {
       </main>
 
       <Footer />
-      {process.env.NODE_ENV === 'development' && <DevMotionSwitch />}
     </div>
   )
 }
