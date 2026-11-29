@@ -51,22 +51,22 @@ const trust: { icon: keyof typeof icons; title: string; body: string }[] = [
     : { icon: 'check', title: 'Anyone can check it', body: 'Standard Jupyter files, with the code that ran inside.' },
 ]
 
-/** Three promises right under the demo: a quiet row, not more cards */
+/** Three promises as a caption row under the demo window, inside its grey stage, lined up with the window's edges */
 export function TrustStrip() {
   return (
-    <section aria-label="What you can count on" className="pt-14 sm:pt-20">
-      <ul className={`${wrap} grid gap-10 sm:grid-cols-3 sm:gap-0`}>
-        {trust.map((t) => (
-          <li key={t.title} className="flex flex-col items-center px-6 text-center sm:border-l sm:border-(--v-line) sm:first:border-l-0">
-            <svg viewBox="0 0 24 24" className="size-7 text-(--v-ink)" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <ul aria-label="What you can count on" className="mt-10 grid gap-8 sm:mt-14 sm:grid-cols-3 sm:gap-10">
+      {trust.map((t) => (
+        <li key={t.title} className="border-t border-(--v-ink)/15 pt-5">
+          <h2 className="flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.01em] text-(--v-ink)">
+            <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               {icons[t.icon]}
             </svg>
-            <h2 className="mt-4 text-[17px] font-semibold tracking-[-0.01em] text-(--v-ink)">{t.title}</h2>
-            <p className="mt-1.5 max-w-[30ch] text-[15px] leading-[1.5] text-pretty text-(--v-muted)">{t.body}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
+            {t.title}
+          </h2>
+          <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-pretty text-(--v-soft)">{t.body}</p>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -101,7 +101,7 @@ export function Statement() {
         <div
           key={i}
           aria-hidden
-          className={`v2-float pointer-events-none absolute ${f.hide ? 'max-sm:hidden' : ''}`}
+          className={`v2-float pointer-events-none absolute max-sm:hidden ${f.hide ? 'max-lg:hidden' : ''}`}
           style={{ left: f.x, top: f.y, rotate: `${f.r0}deg`, '--v-dy': `${f.dy}px`, '--v-r0': `${f.r0}deg`, '--v-r1': `${f.r1}deg` } as CSSProperties}
         >
           {f.node}
