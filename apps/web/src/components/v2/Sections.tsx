@@ -725,15 +725,28 @@ export function Pricing() {
               <MoreMakersChip />
             </span>
           </PriceRow>
-          <PriceRow detail="As 1,000 credits, about a cent each. Turn on costs to see what each cell used.">$10 of AI use every month</PriceRow>
-          <PriceRow detail="From the app. Polar handles checkout, invoices and sales tax.">Cancel any time</PriceRow>
+          <PriceRow detail="Turn on costs to see what each cell used.">1,000 credits every month</PriceRow>
+          <PriceRow
+            detail={
+              <>
+                Email{' '}
+                <a href={`mailto:${site.supportEmail}`} className="text-(--v-ink) underline underline-offset-4 hover:no-underline">
+                  {site.supportEmail}
+                </a>{' '}
+                and a person replies.
+              </>
+            }
+          >
+            Customer support
+          </PriceRow>
+          <PriceRow detail="From the app, whenever you like.">Cancel any time</PriceRow>
         </ul>
       </div>
     </section>
   )
 }
 
-function PriceRow({ detail, children }: { detail: string; children: ReactNode }) {
+function PriceRow({ detail, children }: { detail: ReactNode; children: ReactNode }) {
   return (
     <li className="border-t border-(--v-line) py-7">
       <div className="text-[19px] font-semibold tracking-[-0.01em] text-(--v-ink)">{children}</div>
@@ -767,7 +780,7 @@ const faqs: [string, ReactNode][] = [
   ],
   [
     'Can I use it with patient data?',
-    "Use de-identified data. Dalliance has no HIPAA business associate agreement today, so identifiable health information shouldn't be in the tables or files the assistant reads. If your institution needs a data processing agreement, get in touch first.",
+    `Use de-identified data. Dalliance has no HIPAA business associate agreement today, so identifiable health information shouldn't be in the tables or files the assistant reads. If your institution needs a data processing agreement, email ${site.supportEmail} first.`,
   ],
   [
     'What do I need to run it?',
@@ -775,7 +788,7 @@ const faqs: [string, ReactNode][] = [
   ],
   [
     'What does it cost?',
-    'Pro is $19.99 a month and includes $10 of AI use, as 1,000 credits. You can turn on a cost display that shows the credits each cell used. Cancel any time from the app.',
+    'Pro is $19.99 a month and includes 1,000 credits every month. You can turn on a cost display that shows the credits each cell used. Cancel any time from the app.',
   ],
   ['Can I edit the code it writes?', 'Yes. Every cell has its code a click away. Edit it and your version stays. The assistant only rewrites a cell when you change the question or correct an assumption.'],
 ]
@@ -894,7 +907,7 @@ export function Footer() {
   const groups: [string, [string, string, boolean?][]][] = [
     ['Product', [['How it works', '#how'], ['Reproducibility', '#reproducible'], ['Privacy', '#privacy'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Download for Mac', '/download?from=v2-footer']]],
     ['Resources', [['Blog', '/blog'], ['RSS feed', '/blog/rss.xml'], ['Releases', 'https://github.com/amirhesham65/dalliance-releases/releases', true]]],
-    ['Information', [['Privacy policy', '/privacy'], ['Current site', '/']]],
+    ['Information', [['Support', `mailto:${site.supportEmail}`], ['Privacy policy', '/privacy'], ['Current site', '/']]],
   ]
   return (
     <footer className="overflow-hidden px-6 pt-16 sm:px-8 sm:pt-24">

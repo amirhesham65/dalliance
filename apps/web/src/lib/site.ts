@@ -25,6 +25,8 @@ export const site = {
     'macOS data analysis',
   ],
   status: 'Early preview',
+  // Where customers reach a person. Shown on /v2's pricing, FAQ and footer
+  supportEmail: 'support@dalliance.io',
   // Whether the pages claim that every model call runs with zero data retention. On, but production doesn't do it yet:
   // dalliance-cloud still sets ZERO_DATA_RETENTION=off because the Vercel team is on Hobby. Move the team to Pro and
   // remove that variable before any page with this claim ships. See docs/deploying.md and docs/website.md
