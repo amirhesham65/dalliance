@@ -208,7 +208,7 @@ A recipe post can offer its data and notebook for download. Put the files in `pu
 samples: [trial.csv, survival.ipynb]
 ```
 
-The post then ends its body with a Sample files list of plain download links to `/samples/<slug>/<file>`. `sampleHref()` in `blog.ts` builds the path. The build fails with the post's name if a listed file is missing from `public/samples/<slug>/` or a name isn't a lowercase `.csv` or `.ipynb`, so a broken link never ships.
+The post then ends its body with a Sample files list of plain download links to `/samples/<slug>/<file>`. A link to `/samples/...` written in the body renders as a plain `<a download>` too (`mdx-components.tsx`), never a router link. A chart that goes with a post lives beside it, in `src/content/blog/<slug>/`, imported at the top and shown with `<Figure src={chart} alt="…" />`, like a cover. `sampleHref()` in `blog.ts` builds the path. The build fails with the post's name if a listed file is missing from `public/samples/<slug>/` or a name isn't a lowercase `.csv` or `.ipynb`, so a broken link never ships.
 
 `next.config.ts` sets each type's headers on `/samples/<slug>/<file>`: `Content-Type: text/csv; charset=utf-8` or `application/x-ipynb+json`, `Content-Disposition: attachment` so it downloads rather than opens, and `X-Robots-Tag: noindex` so the post ranks rather than the raw file. The site's security headers apply too. The sitemap doesn't list them, and `robots.txt` doesn't block them, since a crawler that may not fetch a file never sees its `noindex`. Other file types under `/samples/` get no special headers, so stick to the two.
 

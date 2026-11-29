@@ -1,0 +1,92 @@
+---
+title: "Dalliance vs ChatGPT for research data analysis"
+description: "Why ChatGPT Data Analysis breaks down during peer review, and how Dalliance replaces ephemeral chat with local, verifiable Jupyter notebooks."
+date: 2026-12-01
+author: "Amir Hesham"
+---
+
+Almost every scientist who touches spreadsheets has done this at least once. You drag a CSV into ChatGPT, ask for a quick Mann-Whitney test or a volcano plot, copy the p-value into your slide deck, and move on with your day.
+
+Six months later, the paper comes back from peer review. Reviewer 2 asks you to drop one contaminated plate, switch to a Benjamini-Hochberg correction, and report the exact sample sizes after exclusions. You go looking for the old ChatGPT thread. The cloud container expired months ago, the uploaded CSV is gone from the session, and pasting the same prompt into a newer model gives you different code and a slightly different number.
+
+ChatGPT Data Analysis is handy for disposable exploration. It is a poor home for scientific work you need to defend. Here is where ChatGPT still makes sense, and where Dalliance draws a clean line between temporary chat and a reproducible research notebook.
+
+## What ChatGPT Data Analysis gets right
+
+ChatGPT is already open in your browser, requires zero installation, and responds in seconds.
+
+For throwaway questions where nobody will ask how you got the number, it is genuinely useful. Need to inspect messy column names, check a quick distribution on a public table, or sketch a rough exploratory chart during a lab meeting? Dragging a file into ChatGPT gets you a fast first pass without touching Python setup.
+
+The trouble starts when an exploratory check turns into Figure 4 of a manuscript.
+
+## Why ephemeral chat breaks down in scientific research
+
+Chat interfaces were designed for conversation, not for audit trails. Four structural gaps show up the moment you try to use ChatGPT as an actual analysis environment.
+
+### Cloud containers vanish and chat history scrolls away
+
+ChatGPT Data Analysis executes inside a temporary cloud-hosted container. When the session goes idle, the runtime disappears along with your uploaded files and in-memory dataframes.
+
+Months later, rerunning an analysis means hunting down the exact input file on your hard drive, re-uploading it to a fresh container, and re-prompting a model that may have been updated since your first run. Even if you saved the old Python snippets in a text file, nothing guarantees they still run cleanly or match the figure in your paper.
+
+Dalliance saves every analysis directly to your computer as a standard Jupyter `.ipynb` file. Each cell stores your plain-English prompt, the Python code that ran, the outputs, and the charts together. Because execution runs locally in your own Python environment, saved cells rerun locally with zero AI calls, even if you have zero credits left or cancel your subscription. Open the notebook a year later and rerun the exact code without asking an AI to guess again.
+
+### Silent assumptions hide inside collapsed code
+
+Ask ChatGPT whether a treatment extends survival or changes gene expression, and it will pick a statistical test, decide how to treat missing rows, define baseline normalization, and hand back a confident summary. Those decisions sit buried inside collapsed Python accordions that scroll out of view as you ask follow-up questions.
+
+A syntax crash is easy to catch. A quiet analytic fork is not.
+
+In Dalliance, every cell states how it read your question right beside the output and underlines every assumption as a clickable choice. On a preclinical cohort or wet-lab assay, you see straight away whether outliers were retained, how replicate wells were aggregated, or which test ran. Click any underlined assumption to switch it, and the cell reruns on the spot. When a wrong reading would invalidate the answer, Dalliance stops and asks you before running code.
+
+You can try clicking an underlined assumption yourself in the [live demo on dalliance.io](https://dalliance.io/#demo) before downloading anything.
+
+### No clean-start verification or data fingerprints
+
+Copying code out of a chat window into a local script still leaves a huge gap. Did cell six depend on a variable you edited in cell two and forgot to recompute? Did a labmate overwrite `assay_results.csv` last Tuesday with corrected dilution factors?
+
+Dalliance tracks live variables in memory and marks downstream cells stale whenever an earlier cell changes. Every save pins the Python version, package versions, and a fingerprint of every file read by the notebook. If an input file changes later, Dalliance flags it.
+
+When you are ready to lock in figures for submission, one-click Verify restarts Python from scratch, reruns every cell from top to bottom with zero AI calls, flags unseeded random calls, and highlights any cell whose output changed. Dalliance also fixes its own Python tracebacks before showing output and inspects the charts it draws, so broken labels or clipped axes get caught before they hit your slides.
+
+### Local files vs cloud uploads, plus 18+ frontier models
+
+Using ChatGPT Data Analysis requires uploading raw spreadsheets to a remote cloud sandbox. For unpublished wet-lab plates, preclinical studies, or pre-publication genomics datasets, keeping raw files off external containers is often a hard requirement from PIs or university IT teams.
+
+Dalliance runs natively on Mac and Windows, supporting x64 and Arm machines. Your data files, notebooks, and Python stay on your computer, and the desktop app sends zero telemetry, meaning no analytics, no crash reports, and no usage data. With each prompt, only your question and what the assistant reads go through Dalliance Cloud to the model provider. That includes column names, up to 15 rows of printed tables, charts it draws, and files it opens. Because Dalliance does not offer a HIPAA BAA today, keep your analyses on wet-lab, preclinical, genomics, biostatistics, and de-identified data.
+
+ChatGPT also ties you to a single model family. Dalliance gives you 18+ frontier models across Claude, Gemini, GPT, and 15+ more inside one notebook. Claude Sonnet 5.5 is the default, and Pro plans include Opus-class models too. If one model struggles with a tricky mixed-effects design or a niche biostatistics package, you switch models on the next cell without moving files or starting over.
+
+## Pricing built for research workflows
+
+Dalliance lets you test on real lab data first and expense annual seats cleanly in the US, Canada, Europe, or the GCC:
+
+- **Starter at $0.** 100 one-time credits on verified email sign-up, no credit card required. Covers about one 6-to-8-cell analysis on Claude Sonnet 5.5 at roughly 13 credits per cell. Models priced at or below Sonnet 5.5, local Python setup, clickable assumptions, Verify, and `.ipynb` export are included, and saved notebooks rerun free forever.
+- **Pro Monthly at $19.99/month.** 1,000 credits per month across 18+ frontier models, including Opus-class models. Cancel any time in the app.
+- **Pro Annual at $199/year.** $16.58/month effective with two months free, 1,000 credits per month with rollover up to a 2,000-credit cap. Billed via Polar on a single annual PDF invoice with institution name, VAT number, and billing address lines for department or grant notes.
+- **Lab Pack at $799/year for 5 seats.** Manual invoice for research groups and departments.
+
+## Feature comparison
+
+| Capability | Dalliance | ChatGPT Data Analysis |
+| --- | --- | --- |
+| Zero-install browser chat for quick one-offs | — | ✓ |
+| Local Python execution on Mac and Windows | ✓ | — |
+| Raw data files stay on your computer | ✓ | — |
+| Zero desktop telemetry | ✓ | — |
+| Underlined clickable statistical assumptions | ✓ | — |
+| Standard Jupyter `.ipynb` saved locally | ✓ | — |
+| Saved cells rerun locally with zero AI calls | ✓ | — |
+| One-click clean-start Verify rerun | ✓ | — |
+| Pinned package versions and data file fingerprints | ✓ | — |
+| 18+ frontier models in one workspace | ✓ | — |
+
+## When ChatGPT is enough, and when to switch
+
+Keep using ChatGPT Data Analysis for quick sanity checks on public files, drafting one-off helper snippets, or exploring throwaway data where you never need to repeat the exact run.
+
+Move to Dalliance the moment an analysis belongs in a thesis, grant progress report, or manuscript. You still ask questions in plain English, without fighting terminal environments, and you end up with a local, audited `.ipynb` notebook that reruns identically six months later with no AI calls required.
+
+## Run your next CSV in a notebook that reruns
+
+Stop rebuilding analyses from expired chat threads. Try [Dalliance Starter for $0](https://dalliance.io/) with 100 free credits on verified email sign-up and no credit card, test it on one of your own CSVs, and verify that saved notebooks rerun locally for free forever. For ongoing work across 18+ frontier models, **Pro Annual is $199/year** with 1,000 credits per month, rollover up to a 2,000-credit cap, and a single Polar PDF invoice ready for grant reimbursement. Outfitting a research group? Request the **5-seat Lab Pack at $799/year** via invoice at [dalliance.io](https://dalliance.io/).

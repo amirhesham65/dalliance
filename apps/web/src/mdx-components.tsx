@@ -14,6 +14,8 @@ const components = {
   strong: (props) => <strong className="font-semibold text-(--s-ink)" {...props} />,
   a: ({ href = '', ...props }) => {
     const style = 'text-(--s-ink) underline decoration-(--s-faint) underline-offset-[3px] transition-colors hover:decoration-(--s-ink)'
+    // A post's sample file downloads; it isn't a page for the router to fetch
+    if (href.startsWith('/samples/')) return <a href={href} download className={style} {...props} />
     return href.startsWith('/') || href.startsWith('#') ? <Link href={href} className={style} {...props} /> : <a href={href} rel="noopener" className={style} {...props} />
   },
   ul: (props) => <ul className="mt-5 list-disc space-y-2 pl-5 marker:text-(--s-faint) first:mt-0" {...props} />,
