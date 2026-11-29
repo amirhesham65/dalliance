@@ -71,7 +71,7 @@ Every model call runs with zero data retention. The proxy enforces it, not the a
 
 - `loadModels()` in the store moves a saved model the list doesn't offer, typed in or saved before the list changed, back to the default, and says so in a notice.
 - The agent sends no refusal fallback. The gateway drops the option today, and the model Anthropic picks for `fallbacks: 'default'` isn't published, so it couldn't be held to the list. A fallback would need an explicit list of models the proxy offers.
-- Copy may say every model call runs with zero data retention. Zero data retention is not a HIPAA business associate agreement. Don't word it as one.
+- Copy may say every model call runs with zero data retention only while production runs with it. It doesn't yet (`ZERO_DATA_RETENTION=off`, see [billing.md](billing.md#zero-data-retention)), so the app's `CLOUD_RETENTION` line and the website (`site.zeroDataRetention`) leave it out. Zero data retention is not a HIPAA business associate agreement. Don't word it as one.
 
 ## Credits per run
 
