@@ -739,7 +739,9 @@ export function Pricing() {
     'flex cursor-pointer items-center rounded-full px-4 py-1.5 text-[14px] text-(--s-muted) transition-colors has-checked:bg-(--s-card) has-checked:text-(--s-ink) has-checked:shadow-(--s-card-shadow) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--s-ink) motion-reduce:transition-none'
   // Shown only for one billing choice, by which radio is checked
   const annualOnly = 'group-has-[#billing-monthly:checked]/pricing:hidden'
-  const monthlyOnly = 'hidden group-has-[#billing-monthly:checked]/pricing:inline'
+  const monthlyOnly = 'hidden group-has-[#billing-monthly:checked]/pricing:block'
+  // Annual shown as what it comes to per month, from the yearly price, so a price change flows through
+  const perMonth = Math.round((pricing.proAnnual / 12) * 100) / 100
   return (
     <section id="pricing" aria-labelledby="pricing-h" className={`${band} group/pricing scroll-mt-16`}>
       <div className={wrap}>
@@ -795,16 +797,14 @@ export function Pricing() {
             <h3 id="plan-pro" className="text-[19px] font-semibold text-(--s-ink)">
               Pro
             </h3>
-            <p className={`${serif} mt-4 text-[48px] leading-none tracking-[-0.03em] text-(--s-ink)`}>
-              <span className={annualOnly}>
-                {usd(pricing.proAnnual)}
-                <span className="text-[20px] text-(--s-muted)">/yr</span>
-              </span>
-              <span className={monthlyOnly}>
-                {usd(pricing.proMonthly)}
-                <span className="text-[20px] text-(--s-muted)">/mo</span>
-              </span>
-            </p>
+            {/* One price per billing choice, the same height either way. The hidden one is display: none, so a screen
+                reader hears only the shown one, read from its sr-only sentence rather than the "/mo" shorthand */}
+            <div className={annualOnly}>
+              <ProPrice amount={usd(perMonth)} billed={`Billed ${usd(pricing.proAnnual)} yearly`} />
+            </div>
+            <div className={monthlyOnly}>
+              <ProPrice amount={usd(pricing.proMonthly)} billed="Billed monthly" />
+            </div>
             <p className="mt-3 text-[16px] text-(--s-muted)">For thesis, lab, and paper work</p>
             <PlanList
               items={[
@@ -847,6 +847,24 @@ export function Pricing() {
         </p>
       </div>
     </section>
+  )
+}
+
+/** Pro's price per month, and how it's billed under it */
+function ProPrice({ amount, billed }: { amount: string; billed: string }) {
+  return (
+    <>
+      <p aria-hidden className={`${serif} mt-4 text-[48px] leading-none tracking-[-0.03em] text-(--s-ink)`}>
+        {amount}
+        <span className="text-[20px] text-(--s-muted)">/mo</span>
+      </p>
+      <p aria-hidden className="mt-2 text-[14px] text-(--s-muted)">
+        {billed}
+      </p>
+      <p className="sr-only">
+        {amount} per month, {billed.charAt(0).toLowerCase() + billed.slice(1)}
+      </p>
+    </>
   )
 }
 
