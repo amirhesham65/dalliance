@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The query reads the user from the Convex JWT through Better Auth. Here that's a stand-in the tests set
 const auth = vi.hoisted(() => ({ user: null as { _id: string } | null }))
 vi.mock('./auth', () => ({ authComponent: { safeGetAuthUser: async () => auth.user }, fromWebsite: () => false }))
 const billing = vi.hoisted(() => ({ sub: null as Record<string, unknown> | null }))
-vi.mock('./billing', () => ({ polar: { getCurrentSubscription: async () => billing.sub } }))
+vi.mock('./billing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./billing')>()),
+  polar: { getCurrentSubscription: async () => billing.sub },
+}))
 
-const { MAX_CREDIT_IDS, STARTER_PERIOD, credits, decide, record, refusalAfterClaim, spendPeriod } = await import('./usage')
+const { MAX_CREDIT_IDS, STARTER_PERIOD, allowance, credits, decide, openWindow, paidWindow, record, refusalAfterClaim, spendPeriod } = await import('./usage')
+const { planChange } = await import('./billing')
 
 type Row = { userId: string; generationId: string; costMicros: number }
 
@@ -217,5 +221,114 @@ describe('usage:record', () => {
     for (let i = 0; i < 3; i++) await run({ db }, { userId: 'ada', generationId: 'gen_1', model: 'm', costUsd: 0.1, plan: 'starter' })
     expect(usage).toHaveLength(1)
     expect(spend).toEqual([expect.objectContaining({ periodStart: 'starter', costMicros: 100_000 })])
+  })
+})
+
+describe('annual credit windows', () => {
+  // A year from 31 January: windows start 31 Jan, 28 Feb, 31 Mar, 30 Apr...
+  const ANNUAL = { status: 'active', productKey: 'pro_annual', recurringInterval: 'year', currentPeriodStart: '2026-01-31T00:00:00Z', currentPeriodEnd: '2027-01-31T00:00:00Z' }
+  type Spend = { _id: string; userId: string; periodStart: string; costMicros: number; carryMicros?: number }
+
+  function store(rows: Omit<Spend, '_id'>[]) {
+    const spend: Spend[] = rows.map((r, i) => ({ ...r, _id: `s${i}` }))
+    const db = {
+      query: () => ({
+        withIndex: (_index: string, range: (q: { eq: (f: string, v: string) => unknown }) => unknown) => {
+          const want: Record<string, string> = {}
+          const q = { eq: (f: string, v: string) => ((want[f] = v), q) }
+          range(q)
+          return { unique: async () => spend.find((r) => Object.entries(want).every(([f, v]) => (r as Record<string, unknown>)[f] === v)) ?? null }
+        },
+      }),
+      insert: async (_table: string, doc: Omit<Spend, '_id'>) => void spend.push({ ...doc, _id: `s${spend.length}` }),
+      patch: async (id: string, patch: Partial<Spend>) => void Object.assign(spend.find((r) => r._id === id)!, patch),
+    }
+    return { db, spend }
+  }
+  const handler = <A, R>(fn: unknown) => (fn as { _handler: (ctx: unknown, args: A) => Promise<R> })._handler
+
+  beforeEach(() => {
+    billing.sub = ANNUAL
+    delete process.env.CREDITS_PER_USD
+    vi.stubEnv('POLAR_PRO_ANNUAL_CREDITS', '1000')
+    vi.useFakeTimers({ now: Date.parse('2026-04-05T12:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it("rolls carry through a month nobody used, up to the cap, and stores it on the window's first touch", async () => {
+    // January's window used 400 of 1,000 credits; February's nobody touched. March holds 1,000 + 600 + 1,000, capped at 2,000
+    const { db, spend } = store([{ userId: 'ada', periodStart: ANNUAL.currentPeriodStart, costMicros: 4_000_000 }])
+    const before = await paidWindow({ db } as never, 'ada', ANNUAL, Date.now())
+    expect(before).toMatchObject({ window: { index: 2, start: '2026-03-31T00:00:00.000Z' }, allowanceMicros: 10_000_000, carryMicros: 10_000_000, stored: false })
+    expect(await handler<{ userId: string }, unknown>(allowance)({ db }, { userId: 'ada' })).toMatchObject({ ok: true, plan: 'pro', remainingMicros: 20_000_000, openWindow: true })
+
+    await handler(openWindow)({ db }, { userId: 'ada' })
+    await handler(openWindow)({ db }, { userId: 'ada' })
+    expect(spend.filter((r) => r.periodStart === '2026-03-31T00:00:00.000Z')).toEqual([expect.objectContaining({ costMicros: 0, carryMicros: 10_000_000 })])
+    expect(await handler<{ userId: string }, unknown>(allowance)({ db }, { userId: 'ada' })).toEqual({ ok: true, plan: 'pro', remainingMicros: 20_000_000 })
+  })
+
+  it('rolls on from the latest stored carry, never below zero after an overspend', async () => {
+    // February stored 600 carried in, then spent 1,700: 1,600 available, 100 over. March starts with nothing carried
+    const { db } = store([
+      { userId: 'ada', periodStart: ANNUAL.currentPeriodStart, costMicros: 4_000_000 },
+      { userId: 'ada', periodStart: '2026-02-28T00:00:00.000Z', costMicros: 17_000_000, carryMicros: 6_000_000 },
+    ])
+    expect((await paidWindow({ db } as never, 'ada', ANNUAL, Date.now())).carryMicros).toBe(0)
+  })
+
+  it('counts calls toward the current month, and refuses with the reset date once it is used', async () => {
+    expect(spendPeriod('pro', ANNUAL, Date.now())).toBe('2026-03-31T00:00:00.000Z')
+    const { db } = store([{ userId: 'ada', periodStart: '2026-03-31T00:00:00.000Z', costMicros: 10_000_000, carryMicros: 0 }])
+    expect(await handler<{ userId: string }, unknown>(allowance)({ db }, { userId: 'ada' })).toEqual({
+      ok: false,
+      plan: 'pro',
+      status: 402,
+      message: "You've used this month's credits. They reset on April 30.",
+    })
+  })
+
+  it('keeps carry in dollars, so a new credit rate reprices it like the spend', async () => {
+    vi.stubEnv('CREDITS_PER_USD', '200')
+    const { db } = store([{ userId: 'ada', periodStart: '2026-03-31T00:00:00.000Z', costMicros: 0, carryMicros: 6_000_000 }])
+    // 1,000 credits are now $5; the $6 carried stays $6, now 1,200 credits
+    expect(await paidWindow({ db } as never, 'ada', ANNUAL, Date.now())).toMatchObject({ allowanceMicros: 5_000_000, carryMicros: 6_000_000, stored: true })
+  })
+
+  it('starts a renewed year with nothing carried', async () => {
+    billing.sub = { ...ANNUAL, currentPeriodStart: '2027-01-31T00:00:00Z', currentPeriodEnd: '2028-01-31T00:00:00Z' }
+    vi.setSystemTime(Date.parse('2027-02-05T00:00:00Z'))
+    const { db } = store([{ userId: 'ada', periodStart: '2026-12-31T00:00:00.000Z', costMicros: 0, carryMicros: 10_000_000 }])
+    expect(await paidWindow({ db } as never, 'ada', billing.sub as typeof ANNUAL, Date.now())).toMatchObject({ window: { index: 0 }, carryMicros: 0, stored: true })
+  })
+
+  it("never carries on a monthly plan, whose window is the period", async () => {
+    const monthly = { ...PRO, recurringInterval: 'month' }
+    const { db } = store([{ userId: 'ada', periodStart: PRO.currentPeriodStart, costMicros: 1_000_000 }])
+    vi.stubEnv('POLAR_PRO_CREDITS', '1000')
+    expect(await paidWindow({ db } as never, 'ada', monthly, Date.parse('2026-11-20T00:00:00Z'))).toMatchObject({ window: { start: PRO.currentPeriodStart, annual: false }, carryMicros: 0, spentMicros: 1_000_000, stored: true })
+  })
+})
+
+describe('changing plans', () => {
+  const ours = ['prod_monthly', 'prod_annual']
+
+  it('opens a checkout without a current subscription', () => {
+    expect(planChange(null, 'prod_annual', ours)).toBe('checkout')
+    expect(planChange({ productId: 'prod_monthly', status: 'canceled' }, 'prod_annual', ours)).toBe('checkout')
+  })
+
+  it('switches a paid-up subscription in place between monthly and annual, never a second one', () => {
+    expect(planChange({ productId: 'prod_monthly', status: 'active' }, 'prod_annual', ours)).toBe('switch')
+    expect(planChange({ productId: 'prod_annual', status: 'trialing' }, 'prod_monthly', ours)).toBe('switch')
+  })
+
+  it('refuses the plan already held, and a change while a payment is failing', () => {
+    expect(planChange({ productId: 'prod_annual', status: 'active' }, 'prod_annual', ours)).toEqual({ refuse: 'You already have this plan.' })
+    expect(planChange({ productId: 'prod_monthly', status: 'past_due' }, 'prod_annual', ours)).toEqual({ refuse: expect.stringMatching(/^The last payment/) })
+    expect(planChange({ productId: 'prod_other', status: 'active' }, 'prod_annual', ours)).toEqual({ refuse: expect.stringMatching(/Manage billing/) })
   })
 })

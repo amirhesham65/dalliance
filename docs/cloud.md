@@ -80,6 +80,7 @@ With zero data retention on, every model call runs with it. Production runs with
 
 - `balance()` is the effective plan's credits left, `low` at a fifth or less (`LOW_SHARE`), `out` at none.
 - `planReady()` is true on Pro, or on Starter that's `available` or has credits left. `cloudReady()` adds the sign-in. The first-run setup counts the account step done with it, so a new account isn't told a plan is missing.
+- Settings > Plan offers Pro monthly and annual behind a Monthly/Annual switch, with the annual plan's months free, one invoice a year and rollover (`planPerks()`). A subscriber can switch to the other in place after a confirm. An annual subscriber sees this month's credits with what carried over and when they reset (`usageLine()`), from `PlanUsage.carryCredits` and `resetsAt`.
 - `CloudStatus` shows "Starter · 80 of 100 free credits left", and its button becomes Upgrade to Pro when the balance is low or out. Settings > Plan shows Starter with a meter and the plans to upgrade to.
 
 Starter only covers model calls. Rerunning saved code, Verify and everything else local runs signed out and with no credits, as before; `session.test.ts` checks a saved cell reruns that way without calling the network.
@@ -92,7 +93,7 @@ With Show costs on, the Activity pane shows the credits each run used, counted f
 
 What the app relies on from the cloud site and the backend. The three sides import it from `packages/shared` rather than mirroring it by hand:
 
-- `packages/shared/src/cloud.ts`, `@dalliance/shared/cloud`: `DESKTOP_SCHEME` (`io.dalliance.app`), `SIGN_IN_CALLBACK`, `BILLING_LINK`, `REFUSAL_TYPE` (`dalliance_account`), `PROXY_HEADER`, `CLIENT_IP_HEADER`, `DEFAULT_MODEL`, and the types `PlanKey` (what checkout sells), `EffectivePlan` (`starter` or `pro`, what calls run on), `PlanOption`, `SubscriptionView`, `PlanUsage`, `StarterView`, `BillingStatus`, `ModelAccess` and `CallCredits`. `BillingView` in `ipc.ts` is built from them.
+- `packages/shared/src/cloud.ts`, `@dalliance/shared/cloud`: `DESKTOP_SCHEME` (`io.dalliance.app`), `SIGN_IN_CALLBACK`, `BILLING_LINK`, `REFUSAL_TYPE` (`dalliance_account`), `PROXY_HEADER`, `CLIENT_IP_HEADER`, `DEFAULT_MODEL`, `PLAN_KEYS`, and the types `PlanKey` (what checkout sells, `pro` and `pro_annual`), `EffectivePlan` (`starter` or `pro`, what calls run on), `PlanOption`, `SubscriptionView`, `PlanUsage`, `StarterView`, `BillingStatus`, `ModelAccess` and `CallCredits`. `BillingView` in `ipc.ts` is built from them.
 - `packages/shared/src/cloud-api.ts`, `@dalliance/shared/cloud-api`: `cloudApi`, typed references to the Convex functions the app calls. `electron/cloud/billing.ts` calls the backend through it, never through an untyped `anyApi`.
 - The backend annotates its handlers with the same types. `packages/backend/contract.ts` checks at typecheck that each function in `cloudApi` matches the backend's own, its kind, arguments and return type, and `contract.test.ts` checks the names. The admin app's `metricsApi` gets the same checks against the internal `metrics:overview`, see [admin.md](admin.md).
 
@@ -127,9 +128,9 @@ Refusals from `/api/ai` use the gateway's error shape with `type: "dalliance_acc
 
 | Function | Kind | Returns |
 | --- | --- | --- |
-| `billing:plans` | query | The plans on offer, `PlanOption[]` |
+| `billing:plans` | query | The plans on offer, `PlanOption[]`, each with its price label, amount, currency and interval from Polar, its monthly credits, and on the annual plan the rollover cap. Settings > Plan works out "2 months free" from the amounts |
 | `billing:status` | query | The signed-in user's effective plan, subscription, the plan's credits and the Starter credits, a `BillingStatus`. Null when signed out |
-| `billing:checkout({ plan })` | action | `{ url }`, a Polar checkout |
+| `billing:checkout({ plan })` | action | `{ url }`, a Polar checkout, or `{ url: null }` when the subscription switched between monthly and annual in place |
 | `billing:portal` | action | `{ url }`, a Polar customer portal |
 | `usage:credits({ generationIds })` | query | The credits each of the signed-in user's calls used, for the ids that have a ledger row yet, as `CallCredits[]`. Null when signed out. At most 100 ids are looked up |
 
@@ -142,6 +143,6 @@ Once a version of the app ships, released copies call everything above and can't
 ## Security
 
 - The session, its cookie and the Convex token never leave the main process. The renderer gets `AccountView` and `BillingView` only.
-- `startCheckout()` only takes the plan key `pro`. `redeemSignInCode()` only takes a string.
+- `startCheckout()` only takes the plan keys in `PLAN_KEYS`, `pro` and `pro_annual`. `redeemSignInCode()` only takes a string.
 - Checkout and the billing portal open in the default browser. Card details never pass through the app.
 - The app holds no model keys. Dalliance's own AI Gateway key lives only on the cloud site, see [billing.md](billing.md#security).

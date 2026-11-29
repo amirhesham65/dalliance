@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { mkdir, readFile, rmdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, app, dialog, ipcMain, nativeTheme, shell } from 'electron'
-import { DESKTOP_SCHEME } from '@dalliance/shared/cloud'
+import { DESKTOP_SCHEME, PLAN_KEYS, type PlanKey } from '@dalliance/shared/cloud'
 import {
   type AttachResult,
   type CreatedProject,
@@ -566,7 +566,7 @@ function registerIpc() {
   handle(IPC.redeemSignInCode, (_e, code: string) => (typeof code === 'string' ? account.redeem(code) : account.current))
   handle(IPC.signOut, () => account.signOut())
   handle(IPC.getBilling, () => billing.current)
-  handle(IPC.startCheckout, (_e, plan: string) => (plan === 'pro' ? billing.checkout(plan) : billing.current))
+  handle(IPC.startCheckout, (_e, plan: string) => ((PLAN_KEYS as readonly string[]).includes(plan) ? billing.checkout(plan as PlanKey) : billing.current))
   handle(IPC.openBillingPortal, () => billing.portal())
   handle(IPC.countCredits, (_e, ids: unknown) => {
     const generationIds = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []

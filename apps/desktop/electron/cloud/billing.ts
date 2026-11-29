@@ -102,12 +102,18 @@ export class Billing {
     else this.client.setAuth(async () => null)
   }
 
+  /**
+   * Subscribes, or switches between monthly and annual. A new plan opens Polar's checkout in the browser. A switch
+   * happens on the service, which changes the subscription in place; the new plan arrives through billing:status.
+   */
   async checkout(plan: PlanKey): Promise<BillingView> {
     if (!this.client) return this.view
     try {
       const { url } = await this.client.action(cloudApi.checkout, { plan })
-      await this.opts.open(url)
-      this.set({ checkingOut: true, error: null })
+      if (url) {
+        await this.opts.open(url)
+        this.set({ checkingOut: true, error: null })
+      } else this.set({ error: null })
     } catch (err) {
       this.set({ error: describe(err) })
     }

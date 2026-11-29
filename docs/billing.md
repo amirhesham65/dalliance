@@ -39,9 +39,25 @@ sequenceDiagram
 ```
 
 1. `Billing` in the main process holds a `ConvexClient` for the deployment's `.convex.cloud` URL. It subscribes to `billing:plans` and `billing:status`, and follows the account: signed in, its token fetcher calls `Account.convexToken()`, which gets a 15-minute Convex JWT from `/api/auth/convex/token` with the session cookie. Signed out, the fetcher returns null.
-2. Subscribe calls `billing:checkout` with a plan key. The action looks up the product id for that key, finds or creates the Polar customer for the user, and returns a checkout URL. The main process opens it in the default browser.
+2. Subscribe calls `billing:checkout` with a plan key, `pro` (monthly) or `pro_annual`. The action looks up the product id for that key, finds or creates the Polar customer for the user, and returns a checkout URL. The main process opens it in the default browser. The checkout carries `metadata: { userId }`, which Polar copies onto the subscription, so its webhooks name the user.
 3. After payment, Polar posts `subscription.created` to `/polar/events` on the deployment's `.convex.site` URL. The component checks the signature with `POLAR_WEBHOOK_SECRET` and stores the subscription. `billing:status` reruns, and the app gets the plan without polling.
 4. Polar sends the browser to `/billing/done`. That page only says so. Its button opens `io.dalliance.app://billing`, which focuses the app.
+
+### Switching between monthly and annual
+
+Both Pro plans are the effective plan `pro`; only the billing and the credit windows differ. A subscriber switches from Settings > Plan, which asks for a confirm, then calls the same `billing:checkout` with the other key. `planChange()` in `billing.ts` decides what that means:
+
+| Current subscription | Request | Result |
+| --- | --- | --- |
+| None, or `canceled` | Either plan | A checkout, `{ url }` |
+| Active or trialing, on the other Pro plan | The other plan | `polar.changeSubscription({ productId })` changes the product in place, `{ url: null }` |
+| Any, on the same plan | The same plan | Refused: "You already have this plan." |
+| `past_due` | The other plan | Refused, to fix the card in Manage billing first |
+| Active on a product that isn't ours | Either | Refused, to change it in Manage billing |
+
+So there's never a second subscription. Polar charges or credits the difference as the organization's proration setting says; check it's set to prorate before launch. The new product and period arrive through `subscription.updated`.
+
+Credits follow the window, which follows the period Polar reports. Monthly to annual starts a yearly period, so the first annual window starts fresh with a full month's credits; whatever was left of the monthly period doesn't carry. Annual to monthly starts a monthly period with that plan's credits, and any annual carry is dropped. If Polar ever kept the same period start across a switch, the window's key would be the same and its spend would continue rather than reset, so a switch can't be used to refill credits.
 
 Manage billing calls `billing:portal`, which returns a Polar customer portal session for the user: invoices, the card, cancelling. Cancelling arrives the same way, as `subscription.updated` with `cancelAtPeriodEnd`.
 
@@ -72,7 +88,24 @@ sequenceDiagram
 5. `usage:record` adds a row to `usage`, keyed by generation id so a repeat can't bill twice, and adds the cost to the user's `spend` row: the subscription's period for a Pro call, `starter` for a Starter call. A report without a plan, from a proxy older than Starter, goes by the subscription at the time. `billing:status` returns the totals, so Settings > Plan shows them live.
 6. With Show costs on, the app asks `usage:credits` for the generation ids of each run it just made, and shows "counting" until every row has landed. The query is live, so each row reaches the app as it's recorded. See [Credits per run](#credits-per-run).
 
-Users see credits, and the ledger keeps dollars. Each call's cost is stored exactly, in millionths of a dollar, as the gateway reported it. `CREDITS_PER_USD` on the deployment says how many credits a dollar of that cost uses, 100 unless set, so a credit is a cent of model use. A plan's credits per billing period are `POLAR_<PLAN>_CREDITS`, per plan key. Changing the rate reprices usage from then on, including what's already been spent this period, because the conversion happens when the totals are read. A period is the subscription's `currentPeriodStart`, so the total starts again when Polar renews it.
+Users see credits, and the ledger keeps dollars. Each call's cost is stored exactly, in millionths of a dollar, as the gateway reported it. `CREDITS_PER_USD` on the deployment says how many credits a dollar of that cost uses, 100 unless set, so a credit is a cent of model use. A plan's credits per credit window are `POLAR_<PLAN>_CREDITS`, per plan key: `POLAR_PRO_CREDITS` per monthly period, `POLAR_PRO_ANNUAL_CREDITS` per month of the year. Changing the rate reprices usage from then on, including what's already been spent this window and what carried over, because the conversion happens when the totals are read. See [Credit windows and rollover](#credit-windows-and-rollover).
+
+## Credit windows and rollover
+
+Credits reset per window, not per Polar billing period. The pure rules are in `packages/backend/convex/windows.ts`, tested in `windows.test.ts`; `paidWindow()` and `openWindow` in `usage.ts` apply them.
+
+- **Monthly plan:** the window is the billing period, from `currentPeriodStart` to `currentPeriodEnd`, as before. Nothing carries over.
+- **Annual plan** (`recurringInterval` is `year`): the year is twelve windows anchored on `currentPeriodStart`, stepped by calendar months in UTC with the anchor's time of day. Each window starts on the anchor's day of the month, clamped to the month's last day, and always counted from the anchor: a 31 January anchor gives 28 February (29 in a leap year), 31 March, 30 April. The last window ends at `currentPeriodEnd`. Before the first window starts it's the first; after the last ends, while the renewal webhook is on its way, it's still the last.
+- **Each window's spend** is the `spend` row whose `periodStart` is the window's start. The first window's key is `currentPeriodStart` exactly, so a monthly plan's rows are keyed as before.
+- **Each window holds** the plan's monthly credits, `POLAR_PRO_ANNUAL_CREDITS` (1,000 planned), plus what carried in.
+
+**Rollover, annual only.** What's left of a window carries into the next, never below zero however far a window ran over, and only as much as lets the next window's total, its own credits and the carry together, reach `ROLLOVER_CAP_CREDITS` (2,000 unless set). In millionths of a dollar: `carry(next) = max(0, min(allowance + carry - spent, cap - allowance))`. A cap at or under the allowance carries nothing. A window nobody touched still had its allowance, so its carry rolls on: an untouched month with 600 carried in hands on 1,000 more, capped.
+
+**Stored as rows.** The carry into a window is `carryMicros` on its `spend` row, in millionths of a dollar like the spend. It's stored on the window's first touch: `usage:allowance` works it out read-only and flags `openWindow` when it isn't stored, and `/gateway/authorize`, an httpAction, runs the `usage:openWindow` mutation, then checks again. `openWindow` rolls forward from the latest window in the year whose carry is stored, or the first, which never has any, through the windows in between, reading their spend. It's idempotent: a stored carry is never rewritten. `billing:status` shows the same number before it's stored. A call recorded after its window ended counts toward the window it lands in, so a finished window's spend, and so the carry, doesn't change after the fact.
+
+**What ends it.** Carry never crosses into a new year: a renewal moves `currentPeriodStart`, and the new year's first window starts with none. A switch to monthly or a cancel ends it too, since there's no annual window to carry into; a cancelled plan that runs to its period end keeps its carry until then. Carrying across a renewal would let unused credits pile up a year at a time against a cap meant for a month, so it isn't done.
+
+**The rate.** Carry is stored in dollars, like the spend. Changing `CREDITS_PER_USD` reprices carried credits along with the allowance and the spend, so a window's balance in credits moves with the rate, the same way a period's always has.
 
 Refusals come back in the gateway's error shape with the type `dalliance_account`, so the AI SDK shows the message as written. `authentication_error` would be replaced with the SDK's own text about API keys. Running out of credits is a 402, not a 429, because a 429 is retried and waiting won't help.
 
@@ -141,7 +174,7 @@ Zero data retention is not a HIPAA business associate agreement.
 
 ## Security
 
-- **The app never picks a product or a destination.** `billing:checkout` takes a plan key, validated as a literal, and maps it to a product id from the deployment's environment. The success URL is built from `SITE_URL` on the server. The component's own `api()`, which takes product ids and URLs from the caller, isn't exported.
+- **The app never picks a product or a destination.** `billing:checkout` takes a plan key, `pro` or `pro_annual`, validated as literals, and maps it to a product id from the deployment's environment. The success URL is built from `SITE_URL` on the server. The component's own `api()`, which takes product ids and URLs from the caller, isn't exported.
 - **Only a verified email can reach a Polar customer.** Polar links a new customer to an existing one with the same email, and so to that customer's portal. `billingUser()` refuses unverified emails when `POLAR_SERVER` is `production`. Signing in by email link verifies every address, so the check only guards against an account made some other way.
 - **Subscriptions only come from Polar.** Nothing the app sends can write one. Webhooks with a bad signature get 403, and with `POLAR_WEBHOOK_SECRET` unset every webhook fails.
 - **Each user sees only their own plan and usage.** `billing:status`, `billing:portal` and `usage:credits` read the user from the Convex JWT, never from arguments. `syncProducts` is internal, so only the CLI or the dashboard can run it.
@@ -163,8 +196,11 @@ On the Convex deployment, besides the variables in [accounts.md](accounts.md#con
 | `POLAR_ORGANIZATION_TOKEN` | An organization access token from Polar. Sandbox and production have separate ones |
 | `POLAR_WEBHOOK_SECRET` | The secret of the webhook endpoint in Polar |
 | `POLAR_SERVER` | `sandbox` or `production`. Defaults to `sandbox` |
-| `POLAR_PRODUCT_PRO` | The Polar product id behind the `pro` plan |
+| `POLAR_PRODUCT_PRO` | The Polar product id behind the `pro` plan, monthly |
 | `POLAR_PRO_CREDITS` | Credits the `pro` plan includes per billing period. Unset, calls are refused with "Credits aren't set up" |
+| `POLAR_PRODUCT_PRO_ANNUAL` | The Polar product id behind the `pro_annual` plan, a yearly product ($199 planned). Unset, the plan isn't offered |
+| `POLAR_PRO_ANNUAL_CREDITS` | Credits the `pro_annual` plan includes per month of the year, 1,000 planned. Unset, calls are refused like the monthly plan's |
+| `ROLLOVER_CAP_CREDITS` | The most credits an annual plan's month can hold with what carried in. Defaults to 2,000 |
 | `CREDITS_PER_USD` | Credits a dollar of model cost uses. Defaults to 100, a cent a credit |
 | `STARTER_CREDITS` | Credits in a new Starter grant. Defaults to 100, $1.00 of model cost at the default rate. 0 stops new grants. Grants already issued keep theirs |
 | `STARTER_GRANTS_PER_IP` | Starter grants one IP can collect in 30 days. Defaults to 3 |
@@ -199,4 +235,4 @@ The desktop app calls the backend through `cloudApi` in `packages/shared/src/clo
 - **A period can end slightly over.** The check happens before a call and the cost is known after, so the call that uses the last credits runs to the end. Calls made at the same time can each cross it. The next call after that is refused. Starter's credits work the same way.
 - **Starter needs the caller's IP.** `next dev` has no `x-real-ip`, so a cloud site running locally never claims a grant, and a first call on Starter gets the 503. Test Starter on a Vercel preview, or with a Pro plan in the sandbox.
 - **A call without a generation id or a cost isn't billed.** The proxy logs `not billed` with the user and model. Watch the cloud site's logs for it.
-- **One active subscription per user.** The component's `getCurrentSubscription` expects at most one subscription without an end date. Upgrades should change the plan in place rather than start a second one.
+- **One active subscription per user.** The component's `getCurrentSubscription` expects at most one subscription without an end date. Switching between monthly and annual changes the plan in place through `changeSubscription`, never a second checkout, see [Switching between monthly and annual](#switching-between-monthly-and-annual).

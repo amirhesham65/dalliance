@@ -66,3 +66,28 @@ describe("a run's credits", () => {
     expect(client.subs).toEqual([])
   })
 })
+
+describe('choosing a plan', () => {
+  function withAction(url: string | null) {
+    const opened: string[] = []
+    const b = new Billing({ convexUrl: async () => 'https://example.convex.cloud', token: async () => 't', open: async (u) => void opened.push(u) })
+    const calls: unknown[] = []
+    Object.assign(b as object, { client: { action: async (_ref: unknown, args: unknown) => (calls.push(args), { url }) }, signedIn: true })
+    return { b, opened, calls }
+  }
+
+  it('opens checkout in the browser for a new plan', async () => {
+    const { b, opened, calls } = withAction('https://polar.test/checkout')
+    const view = await b.checkout('pro_annual')
+    expect(calls).toEqual([{ plan: 'pro_annual' }])
+    expect(opened).toEqual(['https://polar.test/checkout'])
+    expect(view.checkingOut).toBe(true)
+  })
+
+  it('opens nothing when the service switched the plan in place', async () => {
+    const { b, opened } = withAction(null)
+    const view = await b.checkout('pro')
+    expect(opened).toEqual([])
+    expect(view).toMatchObject({ checkingOut: false, error: null })
+  })
+})

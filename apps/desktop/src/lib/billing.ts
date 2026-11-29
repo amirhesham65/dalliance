@@ -1,4 +1,4 @@
-import type { SubscriptionView } from '@dalliance/shared/cloud'
+import type { PlanOption, SubscriptionView } from '@dalliance/shared/cloud'
 import type { BillingView } from '@dalliance/shared/ipc'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -20,10 +20,54 @@ export function standing(sub: SubscriptionView) {
   return `Status: ${sub.status.replace(/_/g, ' ')}.`
 }
 
-/** How much of the period's credits are gone, as a fraction from 0 to 1, or null when the plan has none set. */
+/** The credits a window holds: the plan's own and, on an annual plan, what carried in from last month. */
+export function windowTotal(usage: NonNullable<BillingView['usage']>) {
+  return usage.planCredits == null ? null : usage.planCredits + (usage.carryCredits ?? 0)
+}
+
+/** How much of the window's credits are gone, as a fraction from 0 to 1, or null when the plan has none set. */
 export function usedShare(usage: BillingView['usage']) {
-  if (!usage?.planCredits) return null
-  return Math.min(1, usage.spentCredits / usage.planCredits)
+  const total = usage ? windowTotal(usage) : null
+  if (!usage || !total) return null
+  return Math.min(1, usage.spentCredits / total)
+}
+
+const whole = (n: number) => Math.round(n).toLocaleString('en-US')
+
+/**
+ * The window's credits in a sentence. An annual plan's resets monthly and may carry some over; a monthly plan's
+ * renew with the plan.
+ */
+export function usageLine(usage: NonNullable<BillingView['usage']>) {
+  const total = windowTotal(usage)
+  if (total == null) return `${credits(usage.spentCredits)} used.`
+  if (usage.resetsAt === undefined || usage.resetsAt === null) return `${whole(usage.spentCredits)} of ${credits(total)} used. They renew with the plan.`
+  const carried = usage.carryCredits ? `, ${credits(usage.carryCredits)} of them carried over from last month` : ''
+  return `${whole(usage.spentCredits)} of ${credits(total)} used this month${carried}. They reset on ${new Date(usage.resetsAt).toLocaleDateString('en-US', { day: 'numeric', month: 'long' })}.`
+}
+
+/** The monthly and annual Pro plans on offer, by billing interval. */
+export function cadences(plans: PlanOption[]) {
+  return { monthly: plans.find((p) => p.interval !== 'year') ?? null, annual: plans.find((p) => p.interval === 'year') ?? null }
+}
+
+/** Whole months an annual plan saves against twelve of the monthly one, from Polar's prices. Null when it saves none. */
+export function monthsFree(monthly: PlanOption | null, annual: PlanOption | null) {
+  if (!monthly?.amount || annual?.amount == null || monthly.currency !== annual.currency) return null
+  const free = Math.round((monthly.amount * 12 - annual.amount) / monthly.amount)
+  return free > 0 ? free : null
+}
+
+/** What a plan includes, in a sentence for Settings > Plan. */
+export function planPerks(plan: PlanOption, monthly: PlanOption | null) {
+  const parts = [plan.credits ? `Includes ${credits(plan.credits)} each month, and every model.` : 'Every model.']
+  if (plan.interval === 'year') {
+    const free = monthsFree(monthly, plan)
+    if (free) parts.push(`${free} ${free === 1 ? 'month' : 'months'} free against paying monthly.`)
+    parts.push('One invoice a year, as a PDF.')
+    if (plan.rolloverCap && plan.credits && plan.rolloverCap > plan.credits) parts.push(`Unused credits roll over to the next month, up to ${credits(plan.rolloverCap)} in a month.`)
+  }
+  return parts.join(' ')
 }
 
 /** Under this share of its credits left, the app suggests upgrading. */
@@ -43,7 +87,8 @@ export interface Balance {
 /** The effective plan's credits left, or null when they aren't known, as on Pro without credits set up. */
 export function balance(billing: BillingView | null): Balance | null {
   if (!billing?.plan || !billing.usage?.planCredits) return null
-  const total = billing.usage.planCredits
+  // An annual plan's window holds what carried over too
+  const total = windowTotal(billing.usage)!
   const left = Math.max(0, total - billing.usage.spentCredits)
   return { plan: billing.plan, left, total, out: left <= 0, low: left > 0 && left <= total * LOW_SHARE }
 }

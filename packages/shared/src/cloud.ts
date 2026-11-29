@@ -18,8 +18,14 @@ export const PROXY_HEADER = 'x-dalliance-proxy'
 /** Header the cloud site's proxy sets to the caller's IP, from Vercel. Rate limits count by it. */
 export const CLIENT_IP_HEADER = 'x-dalliance-client-ip'
 
-/** The plans on sale, by key. Each maps to a Polar product on the deployment. Checkout only takes these. */
-export type PlanKey = 'pro'
+/**
+ * The plans on sale, by key: Pro monthly and Pro annual. Each maps to a Polar product on the deployment. Checkout
+ * only takes these. Both are the effective plan `pro`.
+ */
+export type PlanKey = 'pro' | 'pro_annual'
+
+/** Every plan key, for validating and listing. */
+export const PLAN_KEYS: readonly PlanKey[] = ['pro', 'pro_annual']
 
 /**
  * The plan a user's model calls run on: `pro` with an active or trialing subscription, otherwise `starter`, the
@@ -37,8 +43,15 @@ export interface PlanOption {
   description: string | null
   /** Like "$20 / month". */
   price: string | null
-  /** The credits included each billing period. */
+  /** The price in the currency's smallest unit, cents for dollars, and its currency and interval, from Polar. */
+  amount: number | null
+  currency: string | null
+  /** `month` or `year`. */
+  interval: string | null
+  /** The credits included each month. */
   credits: number | null
+  /** On an annual plan, the most credits a month can hold with what carried over. Null when nothing carries. */
+  rolloverCap: number | null
 }
 
 /** The signed-in user's subscription. */
@@ -54,10 +67,15 @@ export interface SubscriptionView {
   cancelAtPeriodEnd: boolean
 }
 
-/** Credits used this billing period, against what the plan includes. */
+/** Credits used in the current credit window, against what the plan includes. */
 export interface PlanUsage {
   spentCredits: number
+  /** The plan's own credits for the window. */
   planCredits: number | null
+  /** Carried in from last month, on an annual plan. Available is `planCredits + carryCredits`. */
+  carryCredits?: number
+  /** When an annual plan's monthly credits reset, ISO. Null or missing on a monthly plan, which renews instead. */
+  resetsAt?: string | null
 }
 
 /**

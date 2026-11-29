@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BillingView } from '@dalliance/shared/ipc'
 import { ON_PLAN, SIGNED_IN, SIGNED_OUT, onStarter as starterBilling } from '@/test/fake-api'
-import { balance, freeCreditsLeft, onStarter, planReady } from './billing'
+import { balance, cadences, freeCreditsLeft, monthsFree, onStarter, planPerks, planReady, usageLine } from './billing'
 import { cloudReady } from './cloud'
 
 const unavailable: BillingView = { ...starterBilling(), usage: null, starter: { state: 'unavailable', credits: 0, spentCredits: 0 } }
@@ -46,5 +46,31 @@ describe('whether prompts can run', () => {
     expect(cloudReady(SIGNED_IN, starterBilling(10))).toBe(true)
     expect(cloudReady(SIGNED_OUT, starterBilling(10))).toBe(false)
     expect(cloudReady(SIGNED_IN, starterBilling(100))).toBe(false)
+  })
+})
+
+describe('Pro monthly and annual', () => {
+  const { monthly, annual } = cadences(ON_PLAN.plans)
+
+  it('works out the months an annual plan saves from the prices', () => {
+    // $19.99 a month is $239.88 a year; $199 saves $40.88, about two months
+    expect(monthsFree(monthly, annual)).toBe(2)
+    expect(monthsFree(monthly, { ...annual!, amount: 23988 })).toBeNull()
+    expect(monthsFree(monthly, { ...annual!, currency: 'eur' })).toBeNull()
+    expect(monthsFree(null, annual)).toBeNull()
+  })
+
+  it('says what each includes', () => {
+    expect(planPerks(monthly!, monthly)).toBe('Includes 1,000 credits each month, and every model.')
+    expect(planPerks(annual!, monthly)).toBe(
+      'Includes 1,000 credits each month, and every model. 2 months free against paying monthly. One invoice a year, as a PDF. Unused credits roll over to the next month, up to 2,000 credits in a month.',
+    )
+  })
+
+  it("counts an annual month's carry-over in its balance and its line", () => {
+    const usage = { spentCredits: 300, planCredits: 1000, carryCredits: 400, resetsAt: '2026-12-15T12:00:00Z' }
+    expect(balance({ ...ON_PLAN, usage })).toMatchObject({ left: 1100, total: 1400 })
+    expect(usageLine(usage)).toBe('300 of 1,400 credits used this month, 400 credits of them carried over from last month. They reset on December 15.')
+    expect(usageLine({ spentCredits: 120, planCredits: 2000 })).toBe('120 of 2,000 credits used. They renew with the plan.')
   })
 })

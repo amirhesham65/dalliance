@@ -37,7 +37,7 @@ export function CloudStatus({ api }: { api: DallianceApi }) {
     text = `Signed in as ${user.email}. Choose a plan to run prompts.`
     action = { label: 'See plans', onClick: plan }
   } else {
-    const remaining = left && billing?.plan === 'pro' ? `${credits(left.left)} left this period` : null
+    const remaining = left && billing?.plan === 'pro' ? `${credits(left.left)} left this ${billing.usage?.resetsAt ? 'month' : 'period'}` : null
     text = [`${sub.name} plan`, remaining, user.email].filter(Boolean).join(' · ')
     action = { label: 'Manage', onClick: plan }
   }

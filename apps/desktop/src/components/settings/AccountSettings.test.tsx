@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { BillingView } from '@dalliance/shared/ipc'
 import { CloudStatus } from '@/components/cloud/CloudStatus'
@@ -60,5 +61,47 @@ describe('the status line', () => {
     render(<CloudStatus api={api()} />)
     expect(screen.getByRole('status')).toHaveTextContent("You've used your 100 free credits. Upgrade to Pro to keep running prompts.")
     expect(screen.getByRole('button', { name: 'Upgrade to Pro' })).toBeInTheDocument()
+  })
+})
+
+describe('Pro monthly and annual', () => {
+  it('offers monthly first, and annual with its savings behind the switch', async () => {
+    const user = userEvent.setup()
+    show({ ...ON_PLAN, plan: 'starter', subscription: null, usage: { spentCredits: 0, planCredits: 100 }, starter: { state: 'granted', credits: 100, spentCredits: 0 } })
+    const fake = fakeApi(() => result())
+    const asked: string[] = []
+    fake.api.startCheckout = async (plan) => (asked.push(plan), ON_PLAN)
+    render(<AccountSettings api={fake.api} />)
+    expect(screen.getByText('$19.99 / month')).toBeInTheDocument()
+    expect(screen.getByText('Annual: 2 months free')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annual' }))
+    expect(screen.getByText('$199 / year')).toBeInTheDocument()
+    expect(screen.getByText(/One invoice a year, as a PDF\. Unused credits roll over to the next month, up to 2,000 credits in a month\./)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Upgrade to Pro' }))
+    expect(asked).toEqual(['pro_annual'])
+  })
+
+  it("shows an annual subscriber this month's credits with the carry-over, and when they reset", () => {
+    show({
+      ...ON_PLAN,
+      subscription: { ...ON_PLAN.subscription!, key: 'pro_annual', name: 'Pro Annual', price: '$199 / year' },
+      usage: { spentCredits: 250, planCredits: 1000, carryCredits: 600, resetsAt: '2026-12-15T12:00:00Z' },
+    })
+    render(<AccountSettings api={api()} />)
+    expect(screen.getByText('250 of 1,600 credits used this month, 600 credits of them carried over from last month. They reset on December 15.')).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Credits used this month' })).toHaveAttribute('aria-valuenow', '16')
+    expect(screen.getByText('Switch to monthly')).toBeInTheDocument()
+  })
+
+  it('switches a monthly subscriber to annual in place, only after a confirm', async () => {
+    const user = userEvent.setup()
+    const fake = fakeApi(() => result())
+    const asked: string[] = []
+    fake.api.startCheckout = async (plan) => (asked.push(plan), ON_PLAN)
+    render(<AccountSettings api={fake.api} />)
+    await user.click(screen.getByRole('button', { name: 'Switch' }))
+    expect(asked).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Confirm switch' }))
+    expect(asked).toEqual(['pro_annual'])
   })
 })

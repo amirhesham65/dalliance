@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { CLOUD_RETENTION, useAccountAction } from '@/lib/cloud'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { balance, credits, freeCreditsLeft, onStarter, standing, usedShare } from '@/lib/billing'
+import { balance, cadences, freeCreditsLeft, monthsFree, onStarter, planPerks, standing, usageLine, usedShare } from '@/lib/billing'
+import { cn } from '@/lib/utils'
 import type { BillingView, DallianceApi } from '@dalliance/shared/ipc'
-import { useNotebook } from '@/store/notebook-store'
+import { actions, useNotebook } from '@/store/notebook-store'
 import { Group, Note, Row, SectionHeading } from './parts'
 
 /**
@@ -87,12 +88,15 @@ export function AccountSettings({ api }: { api: DallianceApi }) {
 }
 
 /**
- * The plan: the subscription and its credits this period, or Starter's free credits, and what's on offer to
- * upgrade to. Starter suggests upgrading once a fifth or less of its credits is left.
+ * The plan: the subscription and its credits this window, or Starter's free credits, and what's on offer: Pro
+ * monthly or annual, picked with a switch. A subscriber can move between the two in place. Starter suggests
+ * upgrading once a fifth or less of its credits is left.
  */
 function Plan({ api }: { api: DallianceApi }) {
   const billing = useNotebook((s) => s.billing)
   const [busy, setBusy] = useState<string | null>(null)
+  const [cadence, setCadence] = useState<'month' | 'year'>('month')
+  const [confirming, setConfirming] = useState(false)
 
   const act = async (id: string, call: () => Promise<BillingView>) => {
     setBusy(id)
@@ -107,6 +111,11 @@ function Plan({ api }: { api: DallianceApi }) {
   const sub = billing.subscription
   const starter = onStarter(billing) ? billing.starter : null
   const left = starter ? balance(billing) : null
+  const { monthly, annual } = cadences(billing.plans)
+  // The other Pro plan a subscriber can switch to in place
+  const other = sub && billing.plan === 'pro' ? billing.plans.find((p) => p.key !== sub.key && (p.key === 'pro' || p.key === 'pro_annual')) : undefined
+  const offer = cadence === 'year' ? (annual ?? monthly) : (monthly ?? annual)
+  const free = monthsFree(monthly, annual)
   return (
     <>
       {sub && (
@@ -118,6 +127,37 @@ function Plan({ api }: { api: DallianceApi }) {
             </Button>
           </Row>
           {billing.plan === 'pro' && billing.usage && <UsageRow usage={billing.usage} />}
+          {other && (
+            <Row
+              label={`Switch to ${other.interval === 'year' ? 'annual' : 'monthly'}`}
+              description={`${[other.name, other.price].filter(Boolean).join(', ')}. ${planPerks(other, monthly)} Your subscription changes in place, and Polar adjusts the charge for the time left.`}
+            >
+              {confirming ? (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" disabled={busy != null} onClick={() => setConfirming(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={busy != null}
+                    onClick={() =>
+                      void act('switch', () => api.startCheckout(other.key)).then(() => {
+                        setConfirming(false)
+                        actions.notify(`Switching to ${other.name}. Your plan here updates once Polar confirms it.`)
+                      })
+                    }
+                  >
+                    {busy === 'switch' && <Loader2 className="animate-spin" />}
+                    Confirm switch
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" disabled={busy != null} onClick={() => setConfirming(true)}>
+                  Switch
+                </Button>
+              )}
+            </Row>
+          )}
         </Group>
       )}
       {starter && (
@@ -138,27 +178,43 @@ function Plan({ api }: { api: DallianceApi }) {
         </Group>
       )}
       {!sub &&
-        (billing.plans.length === 0 ? (
+        (!offer ? (
           !billing.error && <Note>No plans are on sale yet.</Note>
         ) : (
           <Group label={starter ? 'Upgrade' : 'Plans'}>
-            {billing.plans.map((plan) => (
-              <Row
-                key={plan.key}
-                label={
-                  <span className="flex items-baseline gap-2">
-                    {plan.name}
-                    {plan.price && <span className="text-[12.5px] font-normal text-muted-foreground">{plan.price}</span>}
-                  </span>
-                }
-                description={[plan.credits ? `Includes ${credits(plan.credits)} each month, and every model.` : null, plan.description].filter(Boolean).join(' ')}
-              >
-                <Button size="sm" variant={starter && !left?.low && !left?.out ? 'outline' : 'default'} disabled={busy != null} onClick={() => void act(plan.key, () => api.startCheckout(plan.key))}>
-                  {busy === plan.key && <Loader2 className="animate-spin" />}
-                  {billing.checkingOut ? 'Open checkout again' : starter ? `Upgrade to ${plan.name}` : 'Subscribe'}
-                </Button>
-              </Row>
-            ))}
+            {monthly && annual && (
+              <div className="flex items-center gap-3 px-4 py-3">
+                <div className="flex rounded-lg bg-hover p-0.5" role="group" aria-label="Billing">
+                  {(['month', 'year'] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={cadence === c}
+                      onClick={() => setCadence(c)}
+                      className={cn('rounded-md px-3 py-1 text-xs', cadence === c ? 'bg-background text-foreground shadow-pane' : 'text-muted-foreground hover:text-foreground')}
+                    >
+                      {c === 'month' ? 'Monthly' : 'Annual'}
+                    </button>
+                  ))}
+                </div>
+                {free && <span className="text-xs text-go">Annual: {free} months free</span>}
+              </div>
+            )}
+            <Row
+              key={offer.key}
+              label={
+                <span className="flex items-baseline gap-2">
+                  {offer.name}
+                  {offer.price && <span className="text-[12.5px] font-normal text-muted-foreground">{offer.price}</span>}
+                </span>
+              }
+              description={[planPerks(offer, monthly), offer.description].filter(Boolean).join(' ')}
+            >
+              <Button size="sm" variant={starter && !left?.low && !left?.out ? 'outline' : 'default'} disabled={busy != null} onClick={() => void act(offer.key, () => api.startCheckout(offer.key))}>
+                {busy === offer.key && <Loader2 className="animate-spin" />}
+                {billing.checkingOut ? 'Open checkout again' : starter ? 'Upgrade to Pro' : 'Subscribe'}
+              </Button>
+            </Row>
           </Group>
         ))}
       {billing.checkingOut && !sub && <Note>Finish checkout in your browser. This page updates on its own once the payment goes through.</Note>}
@@ -176,20 +232,12 @@ function Meter({ share, label }: { share: number; label: string }) {
   )
 }
 
-/** Credits used this period against what the plan includes, as a meter. */
+/** Credits used this window against what it holds, carry-over included, as a meter. */
 function UsageRow({ usage }: { usage: NonNullable<BillingView['usage']> }) {
   const share = usedShare(usage)
   return (
-    <Row
-      label="Credits this period"
-      description={
-        usage.planCredits
-          ? `${credits(usage.spentCredits).replace(/ credits?$/, '')} of ${credits(usage.planCredits)} used. They renew with the plan.`
-          : `${credits(usage.spentCredits)} used.`
-      }
-      wide
-    >
-      {share != null && <Meter share={share} label="Credits used this period" />}
+    <Row label={usage.resetsAt ? 'Credits this month' : 'Credits this period'} description={usageLine(usage)} wide>
+      {share != null && <Meter share={share} label={usage.resetsAt ? 'Credits used this month' : 'Credits used this period'} />}
     </Row>
   )
 }

@@ -13,13 +13,19 @@ export default defineSchema({
     .index('by_generation', ['generationId'])
     .index('by_user_at', ['userId', 'at']),
   /**
-   * What a user spent in one billing period, kept as a running total so checking it reads one row. `periodStart` is
-   * the subscription's period, or `starter` for calls on the Starter grant, so the two never mix.
+   * What a user spent in one credit window, kept as a running total so checking it reads one row. `periodStart` is
+   * the window's start: a monthly plan's billing period, an annual plan's month, or `starter` for calls on the
+   * Starter grant, so they never mix.
    */
   spend: defineTable({
     userId: v.string(),
     periodStart: v.string(),
     costMicros: v.number(),
+    /**
+     * On an annual plan's monthly window: what carried in from the window before, in millionths of a dollar like
+     * the spend. Stored on the window's first touch. Unset on monthly periods and Starter.
+     */
+    carryMicros: v.optional(v.number()),
   }).index('by_user_period', ['userId', 'periodStart']),
   /**
    * Free credits granted outside a paid plan. Only `starter` for now: once per user and once per normalized email,

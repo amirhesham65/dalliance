@@ -1,10 +1,11 @@
 import { CLIENT_IP_HEADER, type CallCredits, type EffectivePlan, type PlanUsage, type StarterView } from '@dalliance/shared/cloud'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
-import { type QueryCtx, httpAction, internalMutation, internalQuery, query } from './_generated/server'
+import { type MutationCtx, type QueryCtx, httpAction, internalMutation, internalQuery, query } from './_generated/server'
 import { authComponent, fromWebsite } from './auth'
 import { polar } from './billing'
 import { type Ineligible, hashIp, starterAvailable, starterCredits, starterGrant } from './grants'
+import { type CreditWindow, type WindowedSubscription, carryInto, windowAt, windowsOf } from './windows'
 
 const MICROS = 1_000_000
 
@@ -20,7 +21,10 @@ function creditsPerUsd() {
 /** Credits for a cost in millionths of a dollar. */
 export const toCredits = (micros: number) => (micros / MICROS) * creditsPerUsd()
 
-/** The credits each plan includes per billing period, from POLAR_<PLAN>_CREDITS on the deployment. Unset means none. */
+/**
+ * The credits each plan includes per credit window, from POLAR_<PLAN>_CREDITS on the deployment: per billing period
+ * for `pro`, per month for `pro_annual`. Unset means none.
+ */
 export function planCredits(planKey: string | undefined) {
   const raw = planKey ? process.env[`POLAR_${planKey.toUpperCase()}_CREDITS`]?.trim() : undefined
   const credits = raw ? Number(raw) : NaN
@@ -30,24 +34,85 @@ export function planCredits(planKey: string | undefined) {
 /** A plan's credits as the model cost they cover, in millionths of a dollar, which is what the ledger compares. */
 function allowanceMicros(planKey: string | undefined) {
   const credits = planCredits(planKey)
-  return credits == null ? null : Math.round((credits / creditsPerUsd()) * MICROS)
+  return credits == null ? null : creditsToMicros(credits)
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'long' })
+/** Credits as the model cost they cover, in millionths of a dollar. */
+const creditsToMicros = (credits: number) => Math.round((credits / creditsPerUsd()) * MICROS)
+
+/**
+ * The most credits an annual plan's window can hold, its own and what it carried in together:
+ * `ROLLOVER_CAP_CREDITS`, 2,000 unless set.
+ */
+export function rolloverCapCredits() {
+  const raw = Number(process.env.ROLLOVER_CAP_CREDITS?.trim())
+  return Number.isFinite(raw) && raw >= 0 && process.env.ROLLOVER_CAP_CREDITS?.trim() ? raw : 2000
+}
+
+/** "April 30", in UTC, which is what Convex runs in, so tests on any machine agree. */
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 
 /** The `spend` row's period for calls on the Starter grant. Never a date, so it never meets a subscription's period. */
 export const STARTER_PERIOD = 'starter'
 
-async function spentMicros(ctx: QueryCtx, userId: string, periodStart: string) {
-  const row = await ctx.db
+const spendRow = (ctx: QueryCtx, userId: string, periodStart: string) =>
+  ctx.db
     .query('spend')
     .withIndex('by_user_period', (q) => q.eq('userId', userId).eq('periodStart', periodStart))
     .unique()
-  return row?.costMicros ?? 0
+
+async function spentMicros(ctx: QueryCtx, userId: string, periodStart: string) {
+  return (await spendRow(ctx, userId, periodStart))?.costMicros ?? 0
 }
 
 /** What the credit check needs from a subscription. */
-export type SubscriptionFacts = { status: string; productKey?: string | null; currentPeriodStart: string; currentPeriodEnd?: string | null }
+export type SubscriptionFacts = WindowedSubscription & { status: string; productKey?: string | null }
+
+/** Where a paid plan's current credit window stands, in millionths of a dollar. */
+export interface PaidWindow {
+  window: CreditWindow
+  /** The plan's own credits for the window. Null when they aren't set up. */
+  allowanceMicros: number | null
+  /** Carried in from the window before. Always 0 on a monthly plan. */
+  carryMicros: number
+  spentMicros: number
+  /** False while an annual window's carry is only computed, not stored yet. */
+  stored: boolean
+}
+
+/**
+ * The paid plan's current window. An annual window's carry is read from its `spend` row once stored; until then
+ * it's rolled forward, read-only, from the latest window whose carry is stored, or the year's first.
+ */
+export async function paidWindow(ctx: QueryCtx, userId: string, sub: SubscriptionFacts, now: number): Promise<PaidWindow> {
+  const window = windowAt(sub, now)
+  const allowance = allowanceMicros(sub.productKey ?? undefined)
+  const row = await spendRow(ctx, userId, window.start)
+  const spent = row?.costMicros ?? 0
+  if (!window.annual || window.index === 0) return { window, allowanceMicros: allowance, carryMicros: 0, spentMicros: spent, stored: true }
+  if (row?.carryMicros != null) return { window, allowanceMicros: allowance, carryMicros: row.carryMicros, spentMicros: spent, stored: true }
+  const windows = windowsOf(sub)
+  // The year's earlier windows, newest first, until one has its carry stored
+  const spentBefore = new Map<number, number>()
+  let from = { index: 0, carry: 0 }
+  for (let i = window.index - 1; i >= 1; i--) {
+    const earlier = await spendRow(ctx, userId, windows[i].start)
+    spentBefore.set(i, earlier?.costMicros ?? 0)
+    if (earlier?.carryMicros != null) {
+      from = { index: i, carry: earlier.carryMicros }
+      break
+    }
+  }
+  if (from.index === 0) spentBefore.set(0, await spentMicros(ctx, userId, windows[0].start))
+  const carry = carryInto({
+    to: window.index,
+    from,
+    allowance: allowance ?? 0,
+    cap: creditsToMicros(rolloverCapCredits()),
+    spent: (i) => spentBefore.get(i) ?? 0,
+  })
+  return { window, allowanceMicros: allowance, carryMicros: carry, spentMicros: spent, stored: false }
+}
 
 /** An active or trialing subscription runs on its plan. Anything else, or none, runs on Starter. */
 export const paying = (sub: SubscriptionFacts | null | undefined): sub is SubscriptionFacts => sub?.status === 'active' || sub?.status === 'trialing'
@@ -61,6 +126,8 @@ export type Verdict =
   | { ok: true; plan: EffectivePlan; remainingMicros: number }
   /** `claim`: no Starter grant yet. The caller tries to issue one and asks again; the message stands if it can't. */
   | { ok: false; plan: EffectivePlan; status: 402 | 503; message: string; claim?: true }
+/** A verdict, and whether an annual window's carry still has to be stored. The caller stores it and asks again. */
+export type Allowance = Verdict & { openWindow?: true }
 
 /** Why an account without a usable plan can't run prompts, given the subscription it has, if any. */
 function noPlan(sub: SubscriptionFacts | null, otherwise: string): string {
@@ -76,8 +143,11 @@ function noPlan(sub: SubscriptionFacts | null, otherwise: string): string {
  */
 export function decide(input: {
   sub: SubscriptionFacts | null
-  /** The paid plan's allowance and this period's spend, in millionths of a dollar. Only read when paying. */
-  paid: { limitMicros: number | null; spentMicros: number }
+  /**
+   * The paid plan's current window, in millionths of a dollar: the plan's allowance and carry together, and its
+   * spend. Only read when paying.
+   */
+  paid: { limitMicros: number | null; spentMicros: number; window?: CreditWindow }
   /** The Starter grant, or null when there isn't one yet. */
   starter: { credits: number; limitMicros: number; spentMicros: number } | null
 }): Verdict {
@@ -85,8 +155,12 @@ export function decide(input: {
   if (paying(sub)) {
     if (paid.limitMicros == null) return { ok: false, plan: 'pro', status: 503, message: "Credits aren't set up for this plan yet." }
     if (paid.spentMicros >= paid.limitMicros) {
-      const renews = sub.currentPeriodEnd ? ` It renews on ${day(sub.currentPeriodEnd)}.` : ''
       // 402, not 429: a rate limit gets retried, and waiting won't help here
+      if (paid.window?.annual) {
+        const resets = paid.window.end ? ` They reset on ${day(paid.window.end)}.` : ''
+        return { ok: false, plan: 'pro', status: 402, message: `You've used this month's credits.${resets}` }
+      }
+      const renews = sub.currentPeriodEnd ? ` It renews on ${day(sub.currentPeriodEnd)}.` : ''
       return { ok: false, plan: 'pro', status: 402, message: `You've used this period's credits.${renews}` }
     }
     return { ok: true, plan: 'pro', remainingMicros: paid.limitMicros - paid.spentMicros }
@@ -103,26 +177,49 @@ export function refusalAfterClaim(verdict: Verdict, reason: Ineligible, hasSubsc
   return { ok: false, plan: verdict.plan, status: verdict.status, message: verdict.message }
 }
 
-/** Credits as the model cost they cover, in millionths of a dollar. */
-const creditsToMicros = (credits: number) => Math.round((credits / creditsPerUsd()) * MICROS)
-
 /**
- * Whether a user may make another model call: an active plan with credits left this period, or else Starter
- * credits left. One call can run past the line, so a period can end slightly over; the next call is the one that's
- * refused.
+ * Whether a user may make another model call: an active plan with credits left in its current window, or else
+ * Starter credits left. One call can run past the line, so a window can end slightly over; the next call is the
+ * one that's refused.
  */
 export const allowance = internalQuery({
   args: { userId: v.string() },
-  handler: async (ctx, { userId }): Promise<Verdict> => {
+  handler: async (ctx, { userId }): Promise<Allowance> => {
     const sub = await polar.getCurrentSubscription(ctx, { userId })
     const grant = paying(sub) ? null : await starterGrant(ctx, userId)
-    return decide({
+    const paid = paying(sub) ? await paidWindow(ctx, userId, sub, Date.now()) : null
+    const verdict = decide({
       sub,
-      paid: { limitMicros: allowanceMicros(sub?.productKey), spentMicros: paying(sub) ? await spentMicros(ctx, userId, sub.currentPeriodStart) : 0 },
+      paid: paid
+        ? { limitMicros: paid.allowanceMicros == null ? null : paid.allowanceMicros + paid.carryMicros, spentMicros: paid.spentMicros, window: paid.window }
+        : { limitMicros: null, spentMicros: 0 },
       starter: grant && { credits: grant.credits, limitMicros: creditsToMicros(grant.credits), spentMicros: await spentMicros(ctx, userId, STARTER_PERIOD) },
     })
+    return paid && !paid.stored ? { ...verdict, openWindow: true } : verdict
   },
 })
+
+/**
+ * Stores the carry into the user's current annual window, on the window's first touch. Idempotent: a window whose
+ * carry is stored is left alone, and the carry is worked out from the same rows every time.
+ */
+export const openWindow = internalMutation({
+  args: { userId: v.string() },
+  handler: async (ctx, { userId }) => {
+    const sub = await polar.getCurrentSubscription(ctx, { userId })
+    if (!paying(sub)) return
+    const paid = await paidWindow(ctx, userId, sub, Date.now())
+    if (paid.stored) return
+    await storeCarry(ctx, userId, paid.window.start, paid.carryMicros)
+  },
+})
+
+async function storeCarry(ctx: MutationCtx, userId: string, periodStart: string, carryMicros: number) {
+  const row = await spendRow(ctx, userId, periodStart)
+  if (row) {
+    if (row.carryMicros == null) await ctx.db.patch(row._id, { carryMicros })
+  } else await ctx.db.insert('spend', { userId, periodStart, costMicros: 0, carryMicros })
+}
 
 /** The plan a user's calls run on, for the model list. */
 export const planOf = internalQuery({
@@ -144,7 +241,13 @@ export async function planStatus(ctx: QueryCtx, user: { _id: string; email: stri
   const sub = await polar.getCurrentSubscription(ctx, { userId: user._id })
   const starter = await starterView(ctx, user)
   if (paying(sub)) {
-    const usage: PlanUsage = { spentCredits: toCredits(await spentMicros(ctx, user._id, sub.currentPeriodStart)), planCredits: planCredits(sub.productKey) }
+    const paid = await paidWindow(ctx, user._id, sub, Date.now())
+    const usage: PlanUsage = {
+      spentCredits: toCredits(paid.spentMicros),
+      planCredits: planCredits(sub.productKey),
+      carryCredits: toCredits(paid.carryMicros),
+      resetsAt: paid.window.annual ? paid.window.end : null,
+    }
     return { sub, plan: 'pro' as const, usage, starter }
   }
   const usage: PlanUsage | null = starter.state === 'unavailable' ? null : { spentCredits: starter.spentCredits, planCredits: starter.credits }
@@ -153,13 +256,13 @@ export async function planStatus(ctx: QueryCtx, user: { _id: string; email: stri
 
 /**
  * The `spend` period a call counts toward. The proxy says which plan it authorized the call on: a Starter call
- * counts toward the grant, a Pro call toward the subscription's current period. A report without a plan, from a
- * proxy older than Starter, goes by the subscription now.
+ * counts toward the grant, a Pro call toward the subscription's current credit window, which on a monthly plan is
+ * its billing period. A report without a plan, from a proxy older than Starter, goes by the subscription now.
  */
-export function spendPeriod(plan: EffectivePlan | undefined, sub: SubscriptionFacts | null) {
+export function spendPeriod(plan: EffectivePlan | undefined, sub: SubscriptionFacts | null, now = Date.now()) {
   if (plan === 'starter') return STARTER_PERIOD
-  if (plan === 'pro') return sub?.currentPeriodStart ?? 'none'
-  return paying(sub) ? sub.currentPeriodStart : STARTER_PERIOD
+  if (plan === 'pro') return sub ? windowAt(sub, now).start : 'none'
+  return paying(sub) ? windowAt(sub, now).start : STARTER_PERIOD
 }
 
 /** Adds one call's cost to the ledger and the period's total. Idempotent on the generation id, so a retry can't bill twice. */
@@ -236,7 +339,12 @@ export const authorize = httpAction(async (ctx, request) => {
   if (new URL(request.url).searchParams.get('check') === 'account') {
     return json(200, { ok: true, userId: user._id, plan: await ctx.runQuery(internal.usage.planOf, { userId: user._id }) })
   }
-  let verdict = await ctx.runQuery(internal.usage.allowance, { userId: user._id })
+  let verdict: Verdict = await ctx.runQuery(internal.usage.allowance, { userId: user._id })
+  // The first call in an annual plan's new window stores what carried into it
+  if ('openWindow' in verdict && verdict.openWindow) {
+    await ctx.runMutation(internal.usage.openWindow, { userId: user._id })
+    verdict = await ctx.runQuery(internal.usage.allowance, { userId: user._id })
+  }
   if (!verdict.ok && verdict.claim) {
     const ipHash = await hashIp(request.headers.get(CLIENT_IP_HEADER))
     const claimed = await ctx.runMutation(internal.grants.claimStarter, { userId: user._id, email: user.email, emailVerified: user.emailVerified, ipHash })

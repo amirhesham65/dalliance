@@ -10,7 +10,8 @@ type NoArgs = Record<string, never>
 export const cloudApi = {
   plans: makeFunctionReference<'query', NoArgs, PlanOption[]>('billing:plans'),
   status: makeFunctionReference<'query', NoArgs, BillingStatus | null>('billing:status'),
-  checkout: makeFunctionReference<'action', { plan: PlanKey }, { url: string }>('billing:checkout'),
+  // `url: null` when the subscription changed plan in place instead of opening a checkout
+  checkout: makeFunctionReference<'action', { plan: PlanKey }, { url: string | null }>('billing:checkout'),
   portal: makeFunctionReference<'action', NoArgs, { url: string }>('billing:portal'),
   credits: makeFunctionReference<'query', { generationIds: string[] }, CallCredits[] | null>('usage:credits'),
 }

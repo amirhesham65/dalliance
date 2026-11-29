@@ -6,12 +6,12 @@ import { components } from './_generated/api'
 import type { DataModel } from './_generated/dataModel'
 import { action, internalAction, query } from './_generated/server'
 import { authComponent } from './auth'
-import { planCredits, planStatus } from './usage'
+import { planCredits, planStatus, rolloverCapCredits } from './usage'
 
 const env = (name: string) => process.env[name]?.trim() || undefined
 
 /** The plans the app offers, by key. Each maps to a Polar product id set on the deployment. */
-const PLANS: Record<PlanKey, string> = { pro: env('POLAR_PRODUCT_PRO') ?? '' }
+const PLANS: Record<PlanKey, string> = { pro: env('POLAR_PRODUCT_PRO') ?? '', pro_annual: env('POLAR_PRODUCT_PRO_ANNUAL') ?? '' }
 
 const production = env('POLAR_SERVER') === 'production'
 
@@ -60,7 +60,11 @@ export const plans = query({
         name: product.name,
         description: product.description,
         price: priceLabel(price?.priceAmount, price?.priceCurrency, product.recurringInterval),
+        amount: price?.priceAmount ?? null,
+        currency: price?.priceCurrency ?? null,
+        interval: product.recurringInterval ?? null,
         credits: planCredits(key),
+        rolloverCap: product.recurringInterval === 'year' ? rolloverCapCredits() : null,
       })
     }
     return offers
@@ -95,18 +99,41 @@ export const status = query({
   },
 })
 
+/** What a plan request comes to, before anything is called. Pure, so it's tested without Polar. */
+export function planChange(
+  current: { productId: string; status: string } | null,
+  productId: string,
+  ours: readonly string[],
+): 'checkout' | 'switch' | { refuse: string } {
+  // A subscription that has ended (endedAt set) isn't current, so a new checkout is safe
+  if (!current || current.status === 'canceled') return 'checkout'
+  if (current.productId === productId) return { refuse: 'You already have this plan.' }
+  // Never a second subscription: one that's paid up changes product in place, anything else gets fixed first
+  if ((current.status === 'active' || current.status === 'trialing') && ours.includes(current.productId)) return 'switch'
+  if (current.status === 'past_due') return { refuse: 'The last payment for your plan failed. Update the card in Manage billing before changing plans.' }
+  return { refuse: 'Your current plan has to be changed in Manage billing.' }
+}
+
 /**
- * A Polar checkout for one of the configured plans. The plan is a key, never a product id from the caller, and
- * the page after payment is fixed here, so a caller can't send the browser anywhere else.
+ * A plan for the signed-in user. The plan is a key, never a product id from the caller. Without a current
+ * subscription this is a Polar checkout, whose page after payment is fixed here, so a caller can't send the
+ * browser anywhere else: `{ url }`. With one on the other Pro plan, monthly or annual, the subscription changes
+ * product in place, so there's never a second one, and the answer is `{ url: null }`. Polar charges or credits
+ * the difference as the organization's proration setting says.
  */
 export const checkout = action({
-  args: { plan: v.literal('pro') },
-  handler: async (ctx, { plan }): Promise<{ url: string }> => {
+  args: { plan: v.union(v.literal('pro'), v.literal('pro_annual')) },
+  handler: async (ctx, { plan }): Promise<{ url: string | null }> => {
     const { userId, email } = await billingUser(ctx)
     const productId = PLANS[plan]
     if (!productId) throw new ConvexError('That plan is not set up on this deployment.')
     const current = await polar.getCurrentSubscription(ctx, { userId })
-    if (current && current.productId === productId && current.status !== 'canceled') throw new ConvexError('You already have this plan.')
+    const change = planChange(current, productId, Object.values(PLANS).filter(Boolean))
+    if (typeof change === 'object') throw new ConvexError(change.refuse)
+    if (change === 'switch') {
+      await polar.changeSubscription(ctx, { productId })
+      return { url: null }
+    }
     const origin = site()
     const session = await polar.createCheckoutSession(ctx, {
       productIds: [productId],
@@ -114,6 +141,8 @@ export const checkout = action({
       email,
       origin,
       successUrl: `${origin}/billing/done?checkout_id={CHECKOUT_ID}`,
+      // Polar copies it onto the subscription, so its webhooks name the user
+      metadata: { userId },
     })
     return { url: session.url }
   },

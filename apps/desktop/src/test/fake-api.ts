@@ -107,7 +107,10 @@ export function fakeSettings(): SettingsView {
 export const SIGNED_IN: AccountView = { user: { name: 'Ada Lovelace', email: 'ada@example.com' }, checking: false, waiting: false, error: null }
 export const SIGNED_OUT: AccountView = { user: null, checking: false, waiting: false, error: null }
 export const ON_PLAN: BillingView = {
-  plans: [{ key: 'pro', name: 'Pro', description: null, price: '$20 / month', credits: 2000 }],
+  plans: [
+    { key: 'pro', name: 'Pro', description: null, price: '$19.99 / month', amount: 1999, currency: 'usd', interval: 'month', credits: 1000, rolloverCap: null },
+    { key: 'pro_annual', name: 'Pro Annual', description: null, price: '$199 / year', amount: 19900, currency: 'usd', interval: 'year', credits: 1000, rolloverCap: 2000 },
+  ],
   plan: 'pro',
   subscription: { key: 'pro', name: 'Pro', status: 'active', price: '$20 / month', currentPeriodEnd: '2026-11-01T00:00:00.000Z', cancelAtPeriodEnd: false },
   usage: { spentCredits: 120, planCredits: 2000 },
