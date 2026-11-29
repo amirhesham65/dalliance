@@ -374,7 +374,11 @@ export function Privacy() {
           <h2 id="privacy-h" className={h1}>
             Your files stay on your Mac.
           </h2>
-          <p className={lede}>Only your question and what the assistant reads go to the model.</p>
+          <p className={lede}>
+            {zdr
+              ? 'Only your question and what the assistant reads go to the model, through Dalliance Cloud with zero data retention.'
+              : 'Only your question and what the assistant reads go to the model, through Dalliance Cloud.'}
+          </p>
         </div>
 
         <div className="mt-14 rounded-[30px] bg-(--v-tile) px-5 py-12 sm:mt-20 sm:px-12 sm:py-20">
@@ -414,13 +418,35 @@ export function Privacy() {
               </span>
             </div>
 
-            <div className={`${card} w-full max-w-[240px] p-5 text-[13px]`}>
-              <p className="text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">The model</p>
-              <p className="mt-3 text-[15px] font-medium">Claude, Gemini or GPT</p>
-              <p className="mt-3 flex items-center gap-2 text-[12.5px] text-(--a-muted)">
-                <span className={`size-1.5 rounded-full ${zdr ? 'bg-(--a-go)' : 'bg-(--a-border)'}`} />
-                {zdr ? 'Keeps nothing' : "Under the provider's API terms"}
-              </p>
+            {/* Dalliance Cloud wraps the model: every call passes through it, and that's where zero data retention is set */}
+            <div className={`demo w-full max-w-[340px] rounded-[22px] border p-2.5 ${zdr ? 'border-(--a-go)/35 bg-(--a-go)/[0.07]' : 'border-(--v-line) bg-(--v-canvas)/70'}`}>
+              <div className="flex items-center justify-between gap-3 px-2.5 pt-1.5 pb-3">
+                <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-(--v-ink) uppercase">
+                  <BigMark className="h-3.5" />
+                  Dalliance Cloud
+                </span>
+                {zdr && (
+                  <span className="flex items-center gap-1.5 rounded-full bg-(--a-go) px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-(--a-bg)">
+                    <ShieldIcon className="size-3.5" />
+                    Zero data retention
+                  </span>
+                )}
+              </div>
+              <div className={`${card} p-5 text-[13px]`}>
+                <p className="text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">The model</p>
+                <p className="mt-3 text-[15px] font-medium">Claude, Gemini or GPT</p>
+                {zdr ? (
+                  <p className="mt-3 flex items-center gap-2 text-[13px] font-medium text-(--a-go)">
+                    <ShieldIcon className="size-4 shrink-0" />
+                    Keeps nothing. Never trains on it.
+                  </p>
+                ) : (
+                  <p className="mt-3 flex items-center gap-2 text-[12.5px] text-(--a-muted)">
+                    <span className="size-1.5 rounded-full bg-(--a-border)" />
+                    Under the provider&apos;s API terms
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -436,6 +462,15 @@ export function Privacy() {
         </ul>
       </div>
     </section>
+  )
+}
+
+function ShieldIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3l7 2.6v5.6c0 4.4-3 7.6-7 8.8-4-1.2-7-4.4-7-8.8V5.6z" />
+      <path d="M9 12l2 2 4-4.2" />
+    </svg>
   )
 }
 
