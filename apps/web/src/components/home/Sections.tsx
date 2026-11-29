@@ -768,7 +768,7 @@ export function Pricing() {
           </fieldset>
         </div>
 
-        <div className="mt-12 grid gap-4 md:grid-cols-2">
+        <div className="mt-12 grid gap-4 sm:grid-cols-2">
           <article aria-labelledby="plan-starter" className={card}>
             <h3 id="plan-starter" className="text-[19px] font-semibold text-(--s-ink)">
               Starter
