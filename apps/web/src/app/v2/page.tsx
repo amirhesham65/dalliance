@@ -28,7 +28,7 @@ export default async function V2() {
       <main id="main">
         <section aria-labelledby="hero" className="pt-10 sm:pt-12">
           <div className={`${wrap} flex flex-col items-center pt-12 text-center sm:pt-16`}>
-            <BigMark className="h-12" />
+            <BigMark className="h-12" assemble />
             <p className="mt-8 rounded-full bg-(--v-tile) px-3 py-1 text-[13px] font-medium text-(--v-muted)">For researchers · {site.status}</p>
             {/* Geist Serif comes in one weight, so the headline stays at 400 rather than a faked bold */}
             <h1 id="hero" className={`${serif} mt-6 text-[clamp(36px,7.4vw,72px)] leading-[1.05] tracking-[-0.03em] text-balance text-(--v-ink)`}>

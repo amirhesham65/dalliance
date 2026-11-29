@@ -17,12 +17,23 @@ export const h2 = `${serif} text-[34px] leading-[1.15] tracking-[-0.025em] text-
 export const wrap = 'mx-auto w-full max-w-[1280px] px-4 sm:px-10'
 export const band = 'py-20 sm:py-36'
 
-/** The mark at any size: sixteen squares on a 6 by 7 grid */
-export function BigMark({ className = '' }: { className?: string }) {
+/**
+ * The mark at any size: sixteen squares on a 6 by 7 grid. `assemble` builds it square by square on load, in a
+ * diagonal sweep from the top left, as .v2-assemble in globals.css draws it. With reduced motion it's simply there.
+ */
+export function BigMark({ className = '', assemble = false }: { className?: string; assemble?: boolean }) {
   return (
     <svg className={`block w-auto shrink-0 fill-current ${className}`} viewBox="0 0 6 7" shapeRendering="crispEdges" aria-hidden>
       {MARK_SQUARES.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} />
+        <rect
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          width={1}
+          height={1}
+          className={assemble ? 'v2-assemble' : undefined}
+          style={assemble ? { animationDelay: `${(x + y) * 35}ms` } : undefined}
+        />
       ))}
     </svg>
   )
