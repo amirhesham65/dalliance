@@ -10,7 +10,7 @@ export const pill = `inline-flex items-center justify-center rounded-full bg-(--
 export const serif = 'font-(family-name:--font-geist-serif) font-normal'
 
 /** Section headings: the big one opens a band, the smaller one sits over a row of cards */
-export const h1 = `${serif} text-[40px] leading-[1.1] tracking-[-0.03em] text-balance text-(--v-ink) sm:text-[58px] sm:leading-[1.15]`
+export const h1 = `${serif} text-[34px] leading-[1.1] tracking-[-0.03em] text-balance text-(--v-ink) sm:text-[58px] sm:leading-[1.15]`
 export const h2 = `${serif} text-[34px] leading-[1.15] tracking-[-0.025em] text-balance text-(--v-ink) sm:text-[44px]`
 
 /** Every band shares one width and one vertical rhythm */

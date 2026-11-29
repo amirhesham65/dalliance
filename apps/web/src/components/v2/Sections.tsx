@@ -117,7 +117,7 @@ const KEPT = 'Dalliance keeps every answer next to the code that produced it.'
  */
 export function Statement() {
   return (
-    <section aria-label="What Dalliance is for" className="relative flex min-h-[720px] items-center overflow-clip py-40 sm:min-h-[960px] sm:py-56">
+    <section aria-label="What Dalliance is for" className="relative flex min-h-[560px] items-center overflow-clip py-28 sm:min-h-[960px] sm:py-56">
       {floats.map((f, i) => {
         const d = DEPTH[f.depth]
         return (
@@ -125,7 +125,7 @@ export function Statement() {
             key={i}
             aria-hidden
             className={`pointer-events-none absolute top-(--my) left-(--mx) sm:top-(--y) sm:left-(--x) ${f.m ? '' : 'max-sm:hidden'} ${f.wide ? 'max-lg:hidden' : ''}`}
-            style={{ '--x': f.x, '--y': f.y, '--mx': f.m?.[0] ?? f.x, '--my': f.m?.[1] ?? f.y } as CSSProperties}
+            style={{ '--x': `min(${f.x}, calc(100% - 250px))`, '--y': f.y, '--mx': `min(${f.m?.[0] ?? f.x}, calc(100% - 250px))`, '--my': f.m?.[1] ?? f.y } as CSSProperties}
           >
             <div
               className="v2-float origin-center"
@@ -269,9 +269,8 @@ export function Reproducible() {
       <div className={wrap}>
         <div className="text-center">
           <h2 id="reproducible-h" className={h1}>
-            Rerun it next year.
-            <br />
-            Get the same numbers.
+            <span className="block">Rerun it next year.</span>
+            <span className="block">Get the same numbers.</span>
           </h2>
           <p className={lede}>The AI writes the code once. After that it&apos;s ordinary Python, saved in your notebook, and it reruns without asking a model anything.</p>
         </div>
@@ -916,7 +915,7 @@ export function Closing() {
   return (
     <section aria-labelledby="closing" className="p-4 sm:p-8">
       <div className="v2-dots relative overflow-hidden rounded-[30px] bg-(--v-tile)">
-        <DotMark className="absolute bottom-0 left-[3%] h-[62%] max-lg:opacity-40" scale={4} />
+        <DotMark className="absolute bottom-0 left-[3%] h-[62%] max-lg:opacity-40 max-sm:hidden" scale={4} />
         <DotMark className="absolute right-[18%] bottom-0 h-[24%] max-sm:hidden" scale={2} />
         <div className="relative flex min-h-[420px] flex-col items-center justify-center px-6 py-20 text-center sm:min-h-[520px]">
           <h2 id="closing" className={`${serif} max-w-[16ch] text-[40px] leading-[1.08] tracking-[-0.03em] text-balance text-(--v-ink) sm:text-[56px]`}>

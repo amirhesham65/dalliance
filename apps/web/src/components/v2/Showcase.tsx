@@ -197,7 +197,7 @@ export function Showcase() {
               aria-label={t.lead.replace(/\.$/, '')}
               aria-current={i === index}
               onClick={() => go(i)}
-              className={`h-2 rounded-full transition-[width,background-color] duration-300 ${i === index ? 'w-7 bg-(--v-ink)' : 'w-2 bg-(--v-muted)/60 hover:bg-(--v-muted)'} ${focusRing}`}
+              className={`relative h-2 rounded-full transition-[width,background-color] duration-300 after:absolute after:-inset-x-1 after:-inset-y-4 after:content-[''] ${i === index ? 'w-7 bg-(--v-ink)' : 'w-2 bg-(--v-muted)/60 hover:bg-(--v-muted)'} ${focusRing}`}
             />
           ))}
         </div>
