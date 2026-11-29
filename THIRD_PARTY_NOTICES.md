@@ -18,4 +18,4 @@ The website's /v2 preview also uses Manrope, through Google Fonts, and Geist Ser
 
 ## Model maker logos
 
-The logos in `apps/desktop/src/assets/makers/` come from `@lobehub/icons-static-svg`, under the MIT License, (c) LobeHub. The logos are trademarks of their owners.
+The logos in `apps/desktop/src/assets/makers/` come from `@lobehub/icons-static-svg`, under the MIT License, (c) LobeHub. So do the Claude, Gemini and OpenAI marks in `apps/web/src/components/v2/ModelLogos.tsx`, from version 1.95.1. The logos are trademarks of their owners.

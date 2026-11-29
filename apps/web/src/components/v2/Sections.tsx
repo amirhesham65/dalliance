@@ -4,6 +4,7 @@ import { MARK_SQUARES } from '@dalliance/brand/mark'
 import { CoverImage } from '../CoverImage'
 import { formatDate, type Post } from '@/lib/blog'
 import { site } from '@/lib/site'
+import { ClaudeLogo, GeminiLogo, OpenAILogo } from './ModelLogos'
 import { BigMark, Download, band, h1, h2, serif, wrap } from './parts'
 
 const card = 'demo rounded-xl bg-(--a-bg) text-(--a-fg) shadow-(--a-shadow) font-sans'
@@ -434,16 +435,24 @@ export function Privacy() {
               </div>
               <div className={`${card} p-5 text-[13px]`}>
                 <p className="text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">The model</p>
-                <p className="mt-3 text-[15px] font-medium">Claude, Gemini or GPT</p>
-                {zdr ? (
-                  <p className="mt-3 flex items-center gap-2 text-[13px] font-medium text-(--a-go)">
+                <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] font-medium">
+                  <li className="flex items-center gap-1.5">
+                    <ClaudeLogo className="size-4" />
+                    Claude
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <GeminiLogo className="size-4" />
+                    Gemini
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <OpenAILogo className="size-4" />
+                    GPT
+                  </li>
+                </ul>
+                {zdr && (
+                  <p className="mt-4 flex items-center gap-2 text-[13px] font-medium text-(--a-go)">
                     <ShieldIcon className="size-4 shrink-0" />
                     Keeps nothing. Never trains on it.
-                  </p>
-                ) : (
-                  <p className="mt-3 flex items-center gap-2 text-[12.5px] text-(--a-muted)">
-                    <span className="size-1.5 rounded-full bg-(--a-border)" />
-                    Under the provider&apos;s API terms
                   </p>
                 )}
               </div>
