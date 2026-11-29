@@ -154,10 +154,12 @@ html:has(.v2), html:has(.v2) body { background: #f9f9f9; }
   .v2-marquee { animation: v2-marquee 70s linear infinite; }
   .v2-marquee:hover, .v2-marquee:focus-within { animation-play-state: paused; }
 
-  /* The statement's cards drift past the mark as the page scrolls, where the browser supports scroll timelines */
+  /* The statement, where the browser supports scroll timelines: its cards drift past at their own depth, the second
+     sentence inks in a word at a time as it nears the middle, then the first drifts up and fades as it leaves */
   @supports (animation-timeline: view()) {
     .v2-float { animation: v2-float linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
-    .v2-grow { animation: v2-grow linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
+    .v2-ink { animation: v2-ink linear both; animation-timeline: view(); animation-range: cover calc(24% + var(--i) * 2%) cover calc(32% + var(--i) * 2%); }
+    .v2-away { animation: v2-away linear both; animation-timeline: view(); animation-range: cover 56% cover 80%; }
   }
 }
 @keyframes v2-marquee { to { transform: translateX(-50%); } }
@@ -168,4 +170,5 @@ html:has(.v2), html:has(.v2) body { background: #f9f9f9; }
   from { translate: 0 var(--v-dy, 140px); rotate: var(--v-r0, 0deg); }
   to { translate: 0 calc(var(--v-dy, 140px) * -1); rotate: var(--v-r1, 0deg); }
 }
-@keyframes v2-grow { from { scale: 0.55; opacity: 0.2; } }
+@keyframes v2-ink { from { color: var(--v-faint); } }
+@keyframes v2-away { to { opacity: 0; translate: 0 -0.4em; filter: blur(3px); } }

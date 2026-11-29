@@ -81,37 +81,76 @@ function Glyph({ children }: { children: ReactNode }) {
 
 /* ------------------------------------------------------------------ Statement */
 
-type Float = { x: string; y: string; dy: number; r0: number; r1: number; node: ReactNode; hide?: boolean }
+/**
+ * A card drifting around the statement. `depth` sets the parallax: near cards are full size and travel furthest as
+ * the page scrolls, far ones are smaller, fainter and barely move. `x`/`y` place it from the sm breakpoint up; `m`
+ * places it on a phone, where only cards with one show. `wide` cards need the lg layout to clear the sentence.
+ */
+type Float = { x: string; y: string; depth: 1 | 2 | 3; r0: number; r1: number; node: ReactNode; m?: [string, string]; wide?: boolean }
+
+const DEPTH = {
+  1: { dy: 50, scale: 0.8, opacity: 0.5 },
+  2: { dy: 140, scale: 0.9, opacity: 0.8 },
+  3: { dy: 260, scale: 1, opacity: 1 },
+} as const
 
 const chip = `${card} flex items-center gap-2 px-3.5 py-2.5 text-[12.5px] font-medium whitespace-nowrap`
+const dot = (tone: string) => <span className={`size-1.5 rounded-full ${tone}`} />
 
 const floats: Float[] = [
-  { x: '8%', y: '10%', dy: 160, r0: -8, r1: -2, node: <span className={chip}><FileGlyph tone="text-(--a-go)" />patients.csv</span> },
-  { x: '70%', y: '6%', dy: 220, r0: 6, r1: -4, node: <span className={chip}><FileGlyph tone="text-(--a-code-f)" />Survival analysis.ipynb</span> },
-  { x: '78%', y: '58%', dy: 120, r0: 4, r1: 9, node: <MiniChart /> },
-  { x: '4%', y: '62%', dy: 260, r0: -6, r1: 3, node: <MiniPrompt /> },
-  { x: '22%', y: '84%', dy: 90, r0: 3, r1: -5, node: <span className={chip}><FileGlyph tone="text-(--a-warn)" />Project notes</span>, hide: true },
-  { x: '62%', y: '88%', dy: 180, r0: -3, r1: 4, node: <span className={chip}><span className="size-1.5 rounded-full bg-(--a-go)" />Verified, 8 of 8 the same</span>, hide: true },
+  { x: '3%', y: '7%', depth: 1, r0: -6, r1: -2, node: <span className={chip}><FileGlyph tone="text-(--a-go)" />patients.csv</span>, m: ['4%', '3%'] },
+  { x: '13%', y: '19%', depth: 3, r0: -5, r1: 2, node: <MiniPrompt /> },
+  { x: '35%', y: '5%', depth: 2, r0: 3, r1: -2, node: <span className={chip}>log-rank <span className="font-mono text-(--a-code-n)">p = .004</span></span>, m: ['52%', '8%'] },
+  { x: '57%', y: '10%', depth: 1, r0: 4, r1: 0, node: <span className={chip}><span className="font-mono text-[11px] text-(--a-faint)">pandas</span>2.2.3</span> },
+  { x: '73%', y: '15%', depth: 3, r0: 5, r1: -3, node: <MiniTable /> },
+  { x: '4%', y: '45%', depth: 2, r0: -3, r1: 3, node: <span className={chip}><FileGlyph tone="text-(--a-warn)" />Project notes</span>, wide: true },
+  { x: '82%', y: '43%', depth: 1, r0: 6, r1: 2, node: <span className={chip}>{dot('bg-(--a-go)')}Verified, 8 of 8 the same</span>, wide: true },
+  { x: '7%', y: '68%', depth: 3, r0: 4, r1: -4, node: <MiniBars /> },
+  { x: '77%', y: '64%', depth: 3, r0: -4, r1: 5, node: <MiniChart /> },
+  { x: '26%', y: '88%', depth: 1, r0: -2, r1: 3, node: <span className={chip}><FileGlyph tone="text-(--a-go)" />plate_reader.xlsx</span>, m: ['6%', '91%'] },
+  { x: '43%', y: '82%', depth: 2, r0: 2, r1: -3, node: <MiniAssumption />, m: ['30%', '84%'] },
+  { x: '64%', y: '88%', depth: 1, r0: 3, r1: -1, node: <span className={chip}>HR <span className="font-mono">0.68</span><span className="text-(--a-faint)">(0.52–0.89)</span></span> },
 ]
 
-/** The big mark with notebook things drifting past it, in place of a feature list */
+const AWAY = 'A chat answers once and scrolls away.'
+const KEPT = 'Dalliance keeps every answer next to the code that produced it.'
+
+/**
+ * The statement, acted out as the page scrolls: the second sentence inks in word by word as it reaches the middle,
+ * then the first drifts up and fades, the way a chat scrolls away. Research things float around it at three depths.
+ * Without scroll timelines or with reduced motion it's a still sentence, the first half muted. See .v2-ink, .v2-away
+ */
 export function Statement() {
   return (
-    <section aria-label="What Dalliance is for" className="relative overflow-hidden py-28 sm:py-48">
-      {floats.map((f, i) => (
-        <div
-          key={i}
-          aria-hidden
-          className={`v2-float pointer-events-none absolute max-sm:hidden ${f.hide ? 'max-lg:hidden' : ''}`}
-          style={{ left: f.x, top: f.y, rotate: `${f.r0}deg`, '--v-dy': `${f.dy}px`, '--v-r0': `${f.r0}deg`, '--v-r1': `${f.r1}deg` } as CSSProperties}
-        >
-          {f.node}
-        </div>
-      ))}
-      <div className={`${wrap} relative flex flex-col items-center text-center`}>
-        <BigMark className="v2-grow h-20 text-(--v-ink) sm:h-28" />
-        <p className={`${serif} mt-12 max-w-[720px] text-[28px] leading-[1.3] tracking-[-0.015em] text-balance text-(--v-muted) sm:text-[38px]`}>
-          A chat answers once and scrolls away. <span className="text-(--v-ink)">Dalliance keeps every answer next to the code that proved it.</span>
+    <section aria-label="What Dalliance is for" className="relative flex min-h-[720px] items-center overflow-hidden py-40 sm:min-h-[960px] sm:py-56">
+      {floats.map((f, i) => {
+        const d = DEPTH[f.depth]
+        return (
+          <div
+            key={i}
+            aria-hidden
+            className={`pointer-events-none absolute top-(--my) left-(--mx) sm:top-(--y) sm:left-(--x) ${f.m ? '' : 'max-sm:hidden'} ${f.wide ? 'max-lg:hidden' : ''}`}
+            style={{ '--x': f.x, '--y': f.y, '--mx': f.m?.[0] ?? f.x, '--my': f.m?.[1] ?? f.y } as CSSProperties}
+          >
+            <div
+              className="v2-float origin-center"
+              style={{ scale: d.scale, opacity: d.opacity, rotate: `${f.r0}deg`, '--v-dy': `${d.dy}px`, '--v-r0': `${f.r0}deg`, '--v-r1': `${f.r1}deg` } as CSSProperties}
+            >
+              {f.node}
+            </div>
+          </div>
+        )
+      })}
+      <div className={`${wrap} relative z-10 flex flex-col items-center text-center`}>
+        <p className={`${serif} max-w-[760px] text-[30px] leading-[1.25] tracking-[-0.015em] text-balance sm:text-[44px]`}>
+          <span className="v2-away block text-(--v-muted)">{AWAY}</span>
+          <span className="mt-1 block text-(--v-ink)">
+            {KEPT.split(' ').map((w, i) => (
+              <span key={i} className="v2-ink" style={{ '--i': i } as CSSProperties}>
+                {w}{' '}
+              </span>
+            ))}
+          </span>
         </p>
       </div>
     </section>
@@ -145,6 +184,47 @@ function MiniPrompt() {
     <div className={`${card} w-[230px] p-3.5 text-[12px] leading-[1.5]`}>
       <p className="text-(--a-faint)">[3]</p>
       <p className="font-medium">Which sites enrolled slowest, and why?</p>
+    </div>
+  )
+}
+
+function MiniTable() {
+  return (
+    <div className={`${card} w-[220px] p-3 text-[11.5px]`}>
+      <p className="text-[11px] font-medium">Median survival</p>
+      <div className="mt-2 grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-1 tabular-nums">
+        <span className="text-(--a-faint)">Arm</span>
+        <span className="text-(--a-faint)">n</span>
+        <span className="text-right text-(--a-faint)">Months</span>
+        <span>New regimen</span>
+        <span>206</span>
+        <span className="text-right font-medium">31.1</span>
+        <span>Standard care</span>
+        <span>206</span>
+        <span className="text-right font-medium">21.6</span>
+      </div>
+    </div>
+  )
+}
+
+function MiniBars() {
+  return (
+    <div className={`${card} w-[200px] p-3`}>
+      <p className="text-[11px] font-medium">Enrolment by site</p>
+      <div className="mt-2.5 flex h-[60px] items-end gap-1.5">
+        {[70, 92, 48, 80, 26, 64, 55].map((h, i) => (
+          <span key={i} className={`flex-1 rounded-t-sm ${i === 4 ? 'bg-(--a-code-n)' : 'bg-(--a-code-f)/70'}`} style={{ height: `${h}%` }} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function MiniAssumption() {
+  return (
+    <div className={`${card} w-[230px] px-3.5 py-3 text-[12px] leading-[1.5] text-(--a-muted)`}>
+      Survival measured{' '}
+      <span className="rounded-sm bg-(--a-ref)/12 text-(--a-ref) underline decoration-dotted underline-offset-2">from first dose</span>, in all patients.
     </div>
   )
 }
