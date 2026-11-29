@@ -14,26 +14,55 @@ const zdr = site.zeroDataRetention
 
 /* ------------------------------------------------------------------ Trust strip */
 
-const trust: { glyph: string; title: string; body: string }[] = [
-  { glyph: '~/', title: 'Your files stay on your Mac', body: 'Data, notebooks and every calculation stay on your machine. Only what the assistant reads goes to the model.' },
-  { glyph: '↻', title: 'Rerun with one click', body: "Once a cell works, its code is saved. Reruns use that code with no AI involved, so results don't drift." },
+// Thin line icons on a 24 grid, drawn in the page's ink
+const icons = {
+  mac: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="11" rx="1.5" />
+      <path d="M2 19.5h20M9.5 15.5l-.5 4M14.5 15.5l.5 4" />
+    </>
+  ),
+  rerun: (
+    <>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4.5v3.5H16" />
+      <path d="M9.5 12.2l1.8 1.8 3.4-3.6" />
+    </>
+  ),
+  check: (
+    <>
+      <path d="M6.5 3.5h7l4 4v13h-11z" />
+      <path d="M13.5 3.5v4h4M9.5 13.5l1.8 1.8 3.2-3.3" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3.5l7 2.5v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z" />
+      <circle cx="12" cy="11.5" r="2.6" />
+    </>
+  ),
+}
+
+const trust: { icon: keyof typeof icons; title: string; body: string }[] = [
+  { icon: 'mac', title: 'Stays on your Mac', body: 'Your files and calculations stay local. Only what the assistant reads is sent.' },
+  { icon: 'rerun', title: 'Same numbers every rerun', body: "Saved code reruns with no AI involved, so results don't drift." },
   zdr
-    ? { glyph: '0', title: 'Zero data retention', body: "Every AI call runs with zero data retention. The model's provider keeps nothing and doesn't train on it." }
-    : { glyph: '.nb', title: 'Anyone can check it', body: 'Notebooks are standard Jupyter files, with the code, the outputs and the package versions inside.' },
+    ? { icon: 'shield', title: 'Zero data retention', body: "The model's provider keeps nothing from your prompts." }
+    : { icon: 'check', title: 'Anyone can check it', body: 'Standard Jupyter files, with the code that ran inside.' },
 ]
 
-/** Three promises right under the hero, before any detail */
+/** Three promises right under the demo: a quiet row, not more cards */
 export function TrustStrip() {
   return (
-    <section aria-label="What you can count on" className="pt-16 sm:pt-24">
-      <ul className={`${wrap} grid gap-4 md:grid-cols-3`}>
+    <section aria-label="What you can count on" className="pt-14 sm:pt-20">
+      <ul className={`${wrap} grid gap-10 sm:grid-cols-3 sm:gap-0`}>
         {trust.map((t) => (
-          <li key={t.title} className="flex gap-5 rounded-[15px] bg-(--v-tile) p-7">
-            <Glyph>{t.glyph}</Glyph>
-            <div>
-              <h2 className="text-[18px] font-semibold text-(--v-ink)">{t.title}</h2>
-              <p className="mt-1.5 text-[15px] leading-[1.55] text-(--v-muted)">{t.body}</p>
-            </div>
+          <li key={t.title} className="flex flex-col items-center px-6 text-center sm:border-l sm:border-(--v-line) sm:first:border-l-0">
+            <svg viewBox="0 0 24 24" className="size-7 text-(--v-ink)" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              {icons[t.icon]}
+            </svg>
+            <h2 className="mt-4 text-[17px] font-semibold tracking-[-0.01em] text-(--v-ink)">{t.title}</h2>
+            <p className="mt-1.5 max-w-[30ch] text-[15px] leading-[1.5] text-pretty text-(--v-muted)">{t.body}</p>
           </li>
         ))}
       </ul>
