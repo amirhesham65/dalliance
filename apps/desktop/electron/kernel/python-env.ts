@@ -13,12 +13,18 @@ const run = promisify(execFile)
 export const REQUIRED_PACKAGES = ['pandas', 'numpy', 'matplotlib']
 
 /**
- * What the app's own environment installs: the required packages plus the usual research
- * stack, so ordinary statistics work without an install step, and IPython, which the kernel
- * runs cells through when it's there. A Python the user brings only needs the required ones.
- * The agent installs the rest on demand.
+ * The usual research stack, so ordinary statistics work without an install step. Unlike the required packages, each
+ * is installed only from a ready-made wheel: statsmodels has none for Windows on Arm, and building it needs a
+ * compiler, so one that can't install is left out instead of failing setup. The agent can still try it later.
  */
-export const BASE_PACKAGES = [...REQUIRED_PACKAGES, 'scipy', 'statsmodels', 'seaborn', 'scikit-learn', 'ipython']
+export const EXTRA_PACKAGES = ['scipy', 'statsmodels', 'seaborn', 'scikit-learn']
+
+/**
+ * What the app's own environment installs: the required packages, the extras, and IPython, which the kernel runs
+ * cells through when it's there. A Python the user brings only needs the required ones. The agent installs the rest
+ * on demand.
+ */
+export const BASE_PACKAGES = [...REQUIRED_PACKAGES, ...EXTRA_PACKAGES, 'ipython']
 
 /**
  * Version ranges pip installs a base package within. The kernel patches IPython internals that
@@ -286,8 +292,32 @@ export async function setupManagedEnv(envDir: string, onLog: (line: string) => v
     onLog('Adding pip to the environment')
     await installPackages(python, ['pip'], onLog, uv)
   }
-  await installPackages(python, BASE_PACKAGES.map(pipSpec), onLog, uv)
+  await installPackages(python, [...REQUIRED_PACKAGES, 'ipython'].map(pipSpec), onLog, uv)
+  await installExtras(python, onLog, uv)
   return python
+}
+
+/**
+ * Installs EXTRA_PACKAGES from wheels only. If they don't all go in together, each is tried on its own, and the ones
+ * that still fail are left out with a note in the log.
+ */
+async function installExtras(python: string, onLog: (line: string) => void, uv: Uv | null) {
+  const extras = EXTRA_PACKAGES.map(pipSpec)
+  try {
+    await installPackages(python, extras, onLog, uv, { wheelsOnly: true })
+    return
+  } catch {
+    // One of them has no wheel here, or the network dropped. Find out which, one at a time
+  }
+  const skipped: string[] = []
+  for (const name of extras) {
+    try {
+      await installPackages(python, [name], onLog, uv, { wheelsOnly: true })
+    } catch {
+      skipped.push(name)
+    }
+  }
+  if (skipped.length) onLog(`Left out ${skipped.join(', ')}: there's no ready-made package for this computer, or it couldn't be downloaded. Everything else is set up.`)
 }
 
 /**
@@ -313,14 +343,16 @@ export const EXTERNALLY_MANAGED_MESSAGE =
  * Installs packages into `python`. Pass `uv` only for the app's own environment: uv installs there in seconds. Any other
  * Python, one the user chose, keeps using its own pip.
  */
-export async function installPackages(python: string, packages: string[], onLog: (line: string) => void, uv: Uv | null = null) {
+export async function installPackages(python: string, packages: string[], onLog: (line: string) => void, uv: Uv | null = null, opts: { wheelsOnly?: boolean } = {}) {
   if (!packages.every(isPackageSpec)) throw new Error('Package names must start with a letter or number and can only contain letters, numbers and version specifiers.')
   if (!packages.length) return
   onLog(`Installing ${packages.join(', ')}`)
+  // Never build from source, which needs a compiler most computers don't have and can take minutes to fail
+  const wheels = opts.wheelsOnly ? ['--only-binary', ':all:'] : []
   try {
     // `--` ends the options, so nothing after it can be read as a flag.
-    if (uv) await stream(uv.path, ['pip', 'install', '--python', python, '--', ...packages], onLog, uv.env)
-    else await stream(python, ['-m', 'pip', 'install', '--', ...packages], onLog)
+    if (uv) await stream(uv.path, ['pip', 'install', '--python', python, ...wheels, '--', ...packages], onLog, uv.env)
+    else await stream(python, ['-m', 'pip', 'install', ...wheels, '--', ...packages], onLog)
   } catch (err) {
     // Not retried with --break-system-packages: that can break the tools Homebrew or the OS runs
     if (err instanceof CommandError && EXTERNALLY_MANAGED.test(err.output)) throw new Error(EXTERNALLY_MANAGED_MESSAGE)

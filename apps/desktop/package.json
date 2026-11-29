@@ -1,7 +1,7 @@
 {
   "name": "@dalliance/desktop",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "type": "module",
   "scripts": {
     "dev": "node scripts/fetch-uv.mjs host --optional && vite",
@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "dist:mac": "rm -rf dist dist-electron && node scripts/fetch-uv.mjs mac && pnpm build && electron-builder --mac",
-    "dist:win": "node -e \"for (const d of ['dist', 'dist-electron', 'release']) require('fs').rmSync(d, { recursive: true, force: true })\" && node scripts/fetch-uv.mjs win && pnpm build && electron-builder --win --x64 --publish never && electron-builder --win --arm64 --publish never",
+    "dist:win": "node scripts/dist-win.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -b",

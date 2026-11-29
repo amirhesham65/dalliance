@@ -6,6 +6,8 @@ import type { DiscoveryDeps, Exec } from './python-env'
 const spawned: { cmd: string; args: string[] }[] = []
 /** How the next spawned process ends: its exit code and what it prints on stderr. */
 let nextExit = { code: 0, stderr: '' }
+/** Exit codes for the next spawns, in order, before falling back to nextExit. */
+const exits: number[] = []
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
@@ -14,7 +16,7 @@ vi.mock('node:child_process', async (importOriginal) => {
     spawn: (cmd: string, args: string[]) => {
       spawned.push({ cmd, args })
       const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter() })
-      const { code, stderr } = nextExit
+      const { code, stderr } = exits.length ? { code: exits.shift()!, stderr: '' } : nextExit
       queueMicrotask(() => {
         if (stderr) child.stderr.emit('data', Buffer.from(stderr))
         child.emit('exit', code)
@@ -24,12 +26,36 @@ vi.mock('node:child_process', async (importOriginal) => {
   }
 })
 
-const { BASE_PACKAGES, EXTERNALLY_MANAGED_MESSAGE, REQUIRED_PACKAGES, commandEnv, findSystemPython, installPackages, isPackageSpec, missingPackages, pipSpec } =
+const { BASE_PACKAGES, EXTERNALLY_MANAGED_MESSAGE, EXTRA_PACKAGES, REQUIRED_PACKAGES, commandEnv, findSystemPython, installPackages, isPackageSpec, missingPackages, pipSpec } =
   await import('./python-env')
+const { setupManagedEnv } = await import('./python-env')
 
 beforeEach(() => {
   spawned.length = 0
+  exits.length = 0
   nextExit = { code: 0, stderr: '' }
+})
+
+describe('setupManagedEnv with uv', () => {
+  const uv = { path: '/uv', env: { UV_NO_CONFIG: '1' } }
+
+  it('leaves out an extra without a wheel for this computer instead of failing setup', async () => {
+    // venv, the required packages, the extras together (fails), then each extra: statsmodels fails
+    exits.push(0, 0, 1, ...EXTRA_PACKAGES.map((name) => (name === 'statsmodels' ? 1 : 0)))
+    const log: string[] = []
+    await setupManagedEnv('/nowhere/env', (line) => log.push(line), uv)
+    const installs = spawned.filter((s) => s.args[0] === 'pip').map((s) => s.args)
+    expect(installs[0]).not.toContain('--only-binary')
+    expect(installs[0]).toEqual(expect.arrayContaining(['pandas', 'numpy', 'matplotlib', 'ipython>=8,<10']))
+    expect(installs.slice(1).every((args) => args.includes('--only-binary') && args.includes(':all:'))).toBe(true)
+    expect(installs).toHaveLength(2 + EXTRA_PACKAGES.length)
+    expect(log.at(-1)).toMatch(/^Left out statsmodels:/)
+  })
+
+  it('fails when a required package does not install', async () => {
+    exits.push(0, 1)
+    await expect(setupManagedEnv('/nowhere/env', () => {}, uv)).rejects.toThrow('uv exited with code 1')
+  })
 })
 
 describe('commandEnv', () => {
