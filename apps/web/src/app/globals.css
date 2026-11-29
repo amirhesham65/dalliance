@@ -78,3 +78,69 @@
   & > h2 { @apply mb-4 text-[12px] leading-[1.3] font-medium tracking-[0.08em] text-ink-subtle uppercase; }
   & [data-footnote-backref] { @apply ml-1 text-ink-faint no-underline hover:text-ink; }
 }
+
+/* The /v2 preview page: a quiet grey canvas, big centred type and rounded tiles, apart from the ruled-sheet
+   grammar the rest of the site uses. Its tokens live on .v2 so nothing else changes. The app mockups inside
+   it still take the app's own palette from .demo above. */
+.v2 {
+  --v-canvas: #f9f9f9;
+  --v-tile: #eeeeee;
+  --v-card: #ffffff;
+  --v-ink: #1a1a1a;
+  --v-soft: #3d3d3d;
+  --v-muted: #7d7d7d;
+  --v-faint: #b8b8b8;
+  --v-line: #e4e4e4;
+  --v-btn: #1a1a1a;
+  --v-btn-hover: #383838;
+  --v-btn-fg: #f9f9f9;
+  --v-stage: #e6e6e6;
+  --v-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -10px rgb(0 0 0 / 0.12);
+  background: var(--v-canvas);
+  color: var(--v-ink);
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: normal;
+}
+@media (prefers-color-scheme: dark) {
+  .v2 {
+    --v-canvas: #111111;
+    --v-tile: #1c1c1c;
+    --v-card: #242424;
+    --v-ink: #ededed;
+    --v-soft: #cfcfcf;
+    --v-muted: #8d8d8d;
+    --v-faint: #4a4a4a;
+    --v-line: #2a2a2a;
+    --v-btn: #ededed;
+    --v-btn-hover: #d4d4d4;
+    --v-btn-fg: #111111;
+    --v-stage: #2c2c2c;
+    --v-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px -10px rgb(0 0 0 / 0.6);
+  }
+}
+html:has(.v2), html:has(.v2) body { background: #f9f9f9; }
+@media (prefers-color-scheme: dark) { html:has(.v2), html:has(.v2) body { background: #111111; } }
+@layer base {
+  .v2 a { text-decoration: none; }
+}
+
+/* The dotted ground under the closing call to action */
+.v2-dots { background-image: radial-gradient(var(--v-faint) 1px, transparent 1.3px); background-size: 28px 28px; background-position: 14px 14px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The example prompts drift sideways; the list is rendered twice so -50% lands on the same frame */
+  .v2-marquee { animation: v2-marquee 70s linear infinite; }
+  .v2-marquee:hover, .v2-marquee:focus-within { animation-play-state: paused; }
+
+  /* The statement's cards drift past the mark as the page scrolls, where the browser supports scroll timelines */
+  @supports (animation-timeline: view()) {
+    .v2-float { animation: v2-float linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    .v2-grow { animation: v2-grow linear both; animation-timeline: view(); animation-range: entry 0% cover 50%; }
+  }
+}
+@keyframes v2-marquee { to { transform: translateX(-50%); } }
+@keyframes v2-float {
+  from { translate: 0 var(--v-dy, 140px); rotate: var(--v-r0, 0deg); }
+  to { translate: 0 calc(var(--v-dy, 140px) * -1); rotate: var(--v-r1, 0deg); }
+}
+@keyframes v2-grow { from { scale: 0.55; opacity: 0.2; } }

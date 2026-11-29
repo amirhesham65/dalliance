@@ -13,6 +13,7 @@ pnpm --filter @dalliance/web start   # serve the build on 3100
 ```
 src/app/
   page.tsx               the home page: masthead with the live demo, reel, bands, the newest posts
+  v2/page.tsx            a design exploration of the home page, not indexed. See Preview page
   blog/page.tsx          the blog's index
   blog/opengraph-image.tsx, blog/twitter-image.tsx   the index's social card
   blog/[slug]/           a post: page.tsx, and its social cards in opengraph-image.tsx and twitter-image.tsx
@@ -34,6 +35,7 @@ src/components/
   CodeBlock.tsx, Figure.tsx, CoverImage.tsx   a post's code blocks, screenshots and cover
   LatestPosts.tsx        the From the blog band on the home page
   demo/                  the live demo in the hero: Demo.tsx, its charts, its Python highlighting, and data.json
+  v2/                    the preview page's sections: parts.tsx (nav, pill, mark), Showcase.tsx, Sections.tsx
   Reel.tsx               the scrolling screenshot strip with its ledger
   StickyBar.tsx          the top bar that sticks once it reaches the top
   Wordmark.tsx           the mark and the name, from @dalliance/brand
@@ -55,7 +57,7 @@ scripts/demo-data.py     computes demo/data.json
 
 `NEXT_PUBLIC_SITE_URL` is read at build time. `turbo.json` lists it in the build task's `env`, so changing it busts the cache. The Redis pair is only read when `/download` runs, so it stays out of `turbo.json`. `site.ts` and the route read them with `||` rather than `??`, because Vercel lets a variable be set but empty.
 
-Every download button links to `/download`, with `?from=` naming the button: `bar` for the top bar, `hero` and `end` for the two on the home page, `blog` for the one under each post, and `demo` for the link the live demo shows when a visitor types a prompt it can't run. Two come from outside the site: `update` from the app's update banner, and `install` from the installer script.
+Every download button links to `/download`, with `?from=` naming the button: `bar` for the top bar, `hero` and `end` for the two on the home page, `blog` for the one under each post, and `demo` for the link the live demo shows when a visitor types a prompt it can't run. The preview page at `/v2` uses `v2-bar`, `v2-hero`, `v2-end` and `v2-footer`, so its clicks stay apart from the home page's. Two come from outside the site: `update` from the app's update banner, and `install` from the installer script.
 
 Under each download button, `InstallCommand` shows the Terminal command, `installCommand` in `site.ts`, with a button that copies it. Where the browser won't allow copying, the button selects the command instead. The command runs `public/install.sh`, see [releasing.md](releasing.md#the-terminal-installer). `download/route.ts` answers it with a temporary redirect to `downloadUrl` in `site.ts`, `Dalliance.dmg` on the latest release of the public `amirhesham65/dalliance-releases`, so the URL always serves the newest version. See [releasing.md](releasing.md). The redirect is temporary, not permanent, so moving the installer only means changing `downloadUrl`. `robots.ts` disallows `/download`. The config also sets `nosniff`, `DENY` framing, a strict referrer policy and a permissions policy on every route.
 
@@ -110,6 +112,14 @@ The masthead centres the headline over a live demo: a working miniature of the a
 - Type a prompt in the empty cell at the end. The demo runs its three prompts when the words match one; anything else gets a line saying the demo only runs those, with a download link, `?from=demo`.
 
 Nothing calls a model. Runs are scripted, and every number comes from `src/components/demo/data.json`, which `scripts/demo-data.py` computes with pandas and lifelines from the same generated trial as the desktop app's `?demo&hero` notebook, plus dose dates, early stops and arm switches from its own seed. Change the data there and rerun it: its docstring says how. Charts are SVG drawn in the kernel's dark matplotlib style, so they match the app's output, and they switch to a narrower drawing under 520 px so their text stays readable on a phone. The window has a fixed height, and its notebook only scrolls once the visitor clicks or tabs into it, so a wheel passing over the hero scrolls the page. A mouse leaving the window, a click or tap outside it, or Escape hands the wheel back; on touch screens leaving doesn't count, since a finger lifting fires it. A wheel over the window before that shows a short "Click to scroll the notebook" note, and the window gets a ring while it scrolls. A new cell still scrolls into view in the notebook either way. With reduced motion, steps still play but quickly, and nothing animates. There are no analytics events, as the privacy page says.
+
+## Preview page
+
+`/v2` is a second take on the home page, in a different visual language: a flat grey canvas, Manrope for text, Geist Serif for every heading, the statement and both wordmarks, big centred headings, black pill buttons and rounded grey tiles, instead of the ruled sheet. It reuses the live `Demo`, `InstallCommand` and the posts, and links from no other page. Its metadata sets `noindex`, and the sitemap leaves it out, so search engines keep to `/`.
+
+Its copy follows Dalliance Cloud, like the home page: sign in with an email, models on the Pro plan paid in credits, no API keys. It makes no zero-data-retention claim, because the cloud site runs with `ZERO_DATA_RETENTION=off` for now, see [deploying.md](deploying.md#the-vercel-project). When that changes, the Models band and the Where does my data go answer can say so again.
+
+Geist Serif comes from the `geist` package, imported from `geist/font/serif/variable` so only the one file preloads. It has a single weight, so text set in it stays at 400 rather than a synthesised bold. Its tokens (`--v-canvas`, `--v-tile`, `--v-ink` and the rest) live on `.v2` in `globals.css`, with a dark set under `prefers-color-scheme`, so nothing outside the page changes. Mockups inside its tiles use the app's `.demo` palette, like the hero. Numbers in them come from `demo/data.json`. Motion: the example prompts scroll as a marquee, the statement's cards drift with a CSS scroll timeline where the browser supports one, and the feature row advances every few seconds while on screen, with a pause button. With reduced motion, none of it moves on its own.
 
 ## Blog
 

@@ -65,7 +65,7 @@ export function Act({ from, centred = false }: { from: string; centred?: boolean
   )
 }
 
-function AppleLogo() {
+export function AppleLogo() {
   return (
     // Sized to the cap height, and nudged up a hair so the leaf does not sit low against the label
     <svg className="-mt-[0.12em] mr-[0.45em] size-[0.9em] shrink-0 fill-current" viewBox="0 0 814 1000" aria-hidden>

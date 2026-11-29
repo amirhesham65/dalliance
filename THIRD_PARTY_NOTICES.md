@@ -14,6 +14,8 @@ The license text is in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt).
 
 Inter, JetBrains Mono and Source Serif 4, through Fontsource, under the SIL Open Font License 1.1.
 
+The website's /v2 preview also uses Manrope, through Google Fonts, and Geist Serif, through the `geist` package, (c) 2023 Vercel in collaboration with basement.studio, both under the SIL Open Font License 1.1.
+
 ## Model maker logos
 
 The logos in `apps/desktop/src/assets/makers/` come from `@lobehub/icons-static-svg`, under the MIT License, (c) LobeHub. The logos are trademarks of their owners.
