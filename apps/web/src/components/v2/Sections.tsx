@@ -687,60 +687,56 @@ export function NotCards() {
 
 /* ------------------------------------------------------------------ Pricing */
 
-const included = [
-  '$10 of AI use each month, as 1,000 credits',
-  'See what each cell cost, if you turn it on',
-  'Cancel any time from the app',
-  'Polar handles checkout, invoices and sales tax',
-]
-
+/** One plan, said as a statement on the left with what it includes on the right, instead of a pricing card */
 export function Pricing() {
   return (
     <section id="pricing" aria-labelledby="pricing-h" className={`${band} scroll-mt-16`}>
-      <div className={`${wrap} text-center`}>
-        <h2 id="pricing-h" className={h1}>
-          One plan.
-        </h2>
-        <p className={lede}>Download the app, sign in with your email and subscribe when you&apos;re ready.</p>
-        <div className="mx-auto mt-14 max-w-[460px] rounded-[30px] bg-(--v-tile) p-8 text-left sm:mt-20 sm:p-10">
-          <p className="text-[18px] font-semibold text-(--v-ink)">Pro</p>
-          <p className="mt-3 flex items-baseline gap-2">
-            <span className={`${serif} text-[56px] leading-none tracking-[-0.03em] text-(--v-ink)`}>$19.99</span>
-            <span className="text-[16px] text-(--v-muted)">a month</span>
-          </p>
-          {/* The models come with the plan: the same marks as the privacy diagram, so the page names them one way */}
-          <div className="mt-7 rounded-2xl bg-(--v-card) px-4 py-3.5 shadow-(--v-card-shadow)">
-            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium text-(--v-ink)">
-              <li className="flex items-center gap-2">
-                <ClaudeLogo className="size-5" />
-                Claude
-              </li>
-              <li className="flex items-center gap-2">
-                <GeminiLogo className="size-5" />
-                Gemini
-              </li>
-              <li className="flex items-center gap-2">
-                <OpenAILogo className="size-5" />
-                GPT
-              </li>
-            </ul>
-            <p className="mt-2 text-[13px] text-(--v-muted)">All included. No account to set up with each company.</p>
-          </div>
-          <ul className="mt-7 space-y-3.5">
-            {included.map((x) => (
-              <li key={x} className="flex items-start gap-3 text-[16px] leading-[1.45] text-(--v-ink)">
-                <span className="text-(--v-muted)">✓</span>
-                {x}
-              </li>
-            ))}
-          </ul>
+      <div className={`${wrap} grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-20`}>
+        <div>
+          <p className="text-[13px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">Pricing</p>
+          <h2 id="pricing-h" className={`${h1} mt-5`}>
+            $19.99 a month.
+            <br />
+            <span className="text-(--v-muted)">Everything included.</span>
+          </h2>
+          <p className="mt-6 max-w-[42ch] text-[17px] leading-[1.5] text-(--v-muted)">Download the app, sign in with your email and subscribe when you&apos;re ready.</p>
           <div className="mt-9">
             <Download from="v2-pricing" large />
           </div>
-          <p className="mt-5 text-[13px] leading-[1.55] text-(--v-muted)">Prices in US dollars. A credit is about a cent of AI use. When a month&apos;s credits run out, prompts pause until the next month, and saved cells still rerun.</p>
+          <p className="mt-5 text-[13px] text-(--v-muted)">Prices in US dollars. Saved cells always rerun, even when a month&apos;s credits run out.</p>
         </div>
+
+        <ul className="self-center border-b border-(--v-line)">
+          <PriceRow detail="All included. No account to set up with each company.">
+            <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <span className="flex items-center gap-2">
+                <ClaudeLogo className="size-5" />
+                Claude
+              </span>
+              <span className="flex items-center gap-2">
+                <GeminiLogo className="size-5" />
+                Gemini
+              </span>
+              <span className="flex items-center gap-2">
+                <OpenAILogo className="size-5" />
+                GPT
+              </span>
+            </span>
+          </PriceRow>
+          <PriceRow detail="As 1,000 credits, about a cent each. Turn on costs to see what each cell used.">$10 of AI use every month</PriceRow>
+          <PriceRow detail="From the app. Polar handles checkout, invoices and sales tax.">Cancel any time</PriceRow>
+        </ul>
       </div>
     </section>
+  )
+}
+
+function PriceRow({ detail, children }: { detail: string; children: ReactNode }) {
+  return (
+    <li className="border-t border-(--v-line) py-7">
+      <div className="text-[19px] font-semibold tracking-[-0.01em] text-(--v-ink)">{children}</div>
+      <p className="mt-1.5 text-[15px] leading-[1.5] text-(--v-muted)">{detail}</p>
+    </li>
   )
 }
 
