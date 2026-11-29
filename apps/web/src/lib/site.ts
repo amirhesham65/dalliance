@@ -30,7 +30,7 @@ export const site = {
   // When the home page's and the privacy page's own copy last changed, for the sitemap. The privacy page shows its date
   homeUpdated: '2026-11-28',
   privacyUpdated: '2026-11-28',
-  // Where customers reach a person. Shown in the pricing, the FAQ, the footer and the privacy page
+  // Where customers reach a person. Shown in the FAQ, the footer and the privacy page
   supportEmail: 'support@dalliance.io',
   // The canvas behind every page, light and dark, for the browser chrome and the web app manifest
   canvas: { light: '#f9f9f9', dark: '#111111' },

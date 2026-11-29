@@ -757,19 +757,6 @@ export function Pricing() {
             </span>
           </PriceRow>
           <PriceRow detail="Turn on costs to see what each cell used.">1,000 credits every month</PriceRow>
-          <PriceRow
-            detail={
-              <>
-                Email{' '}
-                <a href={`mailto:${site.supportEmail}`} className="text-(--s-ink) underline underline-offset-4 hover:no-underline">
-                  {site.supportEmail}
-                </a>{' '}
-                and a person replies.
-              </>
-            }
-          >
-            Customer support
-          </PriceRow>
           <PriceRow detail="From the app, whenever you like.">Cancel any time</PriceRow>
         </ul>
       </div>
