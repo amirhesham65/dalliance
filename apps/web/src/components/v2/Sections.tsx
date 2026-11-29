@@ -119,10 +119,13 @@ const KEPT = 'Dalliance keeps every answer next to the code that produced it.'
  * The statement, acted out as the page scrolls: the second sentence inks in word by word as it reaches the middle,
  * then the first drifts up and fades, the way a chat scrolls away. Research things float around it at three depths.
  * Without scroll timelines or with reduced motion it's a still sentence, the first half muted. See .v2-ink, .v2-away
+ *
+ * The section clips with overflow-clip, never overflow-hidden: hidden makes it a scroll container, and view()
+ * timelines then follow that container, which never scrolls, so nothing would move.
  */
 export function Statement() {
   return (
-    <section aria-label="What Dalliance is for" className="relative flex min-h-[720px] items-center overflow-hidden py-40 sm:min-h-[960px] sm:py-56">
+    <section aria-label="What Dalliance is for" className="relative flex min-h-[720px] items-center overflow-clip py-40 sm:min-h-[960px] sm:py-56">
       {floats.map((f, i) => {
         const d = DEPTH[f.depth]
         return (
