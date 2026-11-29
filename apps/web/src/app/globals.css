@@ -146,6 +146,10 @@ html:has(.v2), html:has(.v2) body { background: #f9f9f9; }
   /* The hero's mark builds itself: each square grows in from its own centre, a strong ease-out with no overshoot */
   .v2-assemble { transform-box: fill-box; transform-origin: center; animation: v2-assemble 320ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
 
+  /* The rest of the hero follows it: each headline line rises a little as its blur clears, everything else fades in */
+  .v2-rise { animation: v2-rise 650ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .v2-fade { animation: v2-fade 500ms ease-out backwards; }
+
   /* The example prompts drift sideways; the list is rendered twice so -50% lands on the same frame */
   .v2-marquee { animation: v2-marquee 70s linear infinite; }
   .v2-marquee:hover, .v2-marquee:focus-within { animation-play-state: paused; }
@@ -158,6 +162,8 @@ html:has(.v2), html:has(.v2) body { background: #f9f9f9; }
 }
 @keyframes v2-marquee { to { transform: translateX(-50%); } }
 @keyframes v2-assemble { from { opacity: 0; transform: scale(0.35); } }
+@keyframes v2-rise { from { opacity: 0; translate: 0 8px; filter: blur(4px); } }
+@keyframes v2-fade { from { opacity: 0; } }
 @keyframes v2-float {
   from { translate: 0 var(--v-dy, 140px); rotate: var(--v-r0, 0deg); }
   to { translate: 0 calc(var(--v-dy, 140px) * -1); rotate: var(--v-r1, 0deg); }

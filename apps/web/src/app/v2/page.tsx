@@ -28,21 +28,22 @@ export default async function V2() {
       <main id="main">
         <section aria-labelledby="hero" className="pt-10 sm:pt-12">
           <div className={`${wrap} flex flex-col items-center pt-12 text-center sm:pt-16`}>
+            {/* The hero lands in one sequence: the mark builds, then the pill, each headline line, the rest. See .v2-rise and .v2-fade */}
             <BigMark className="h-12" assemble />
-            <p className="mt-8 rounded-full bg-(--v-tile) px-3 py-1 text-[13px] font-medium text-(--v-muted)">For researchers · {site.status}</p>
+            <p style={{ animationDelay: '250ms' }} className="v2-fade mt-8 rounded-full bg-(--v-tile) px-3 py-1 text-[13px] font-medium text-(--v-muted)">For researchers · {site.status}</p>
             {/* Geist Serif comes in one weight, so the headline stays at 400 rather than a faked bold */}
             <h1 id="hero" className={`${serif} mt-6 text-[clamp(36px,7.4vw,72px)] leading-[1.05] tracking-[-0.03em] text-balance text-(--v-ink)`}>
               {/* Each line balances on its own, so a narrow screen breaks "Dalliance writes / the code." rather than orphaning a word */}
-              <span className="block">You do the analysis.</span>
-              <span className="block">Dalliance writes the code.</span>
+              <span style={{ animationDelay: '350ms' }} className="v2-rise block">You do the analysis.</span>
+              <span style={{ animationDelay: '470ms' }} className="v2-rise block">Dalliance writes the code.</span>
             </h1>
-            <p className="mt-6 max-w-[500px] text-[16px] leading-[1.45] text-pretty text-(--v-muted) sm:text-[17px]">
+            <p style={{ animationDelay: '640ms' }} className="v2-fade mt-6 max-w-[500px] text-[16px] leading-[1.45] text-pretty text-(--v-muted) sm:text-[17px]">
               Ask questions about your data in plain English. Every result runs on your Mac and comes with the steps to reproduce it.
             </p>
-            <div className="mt-11">
+            <div style={{ animationDelay: '740ms' }} className="v2-fade mt-11">
               <Download from="v2-hero" large />
             </div>
-            <p className="mt-4 text-[13px] text-(--v-muted)">For Mac, with Python 3.9 or newer.</p>
+            <p style={{ animationDelay: '740ms' }} className="v2-fade mt-4 text-[13px] text-(--v-muted)">For Mac, with Python 3.9 or newer.</p>
           </div>
 
           {/* The working demo, on a soft grey stage */}
