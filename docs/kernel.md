@@ -242,7 +242,11 @@ On a Mac, an app started from the Dock gets a `PATH` like `/usr/bin:/bin`, where
 
 It also reports which of `pandas`, `numpy` and `matplotlib` are missing. The renderer shows a banner when any are.
 
-`setupManagedEnv()` creates the venv with the system Python if needed, then pip-installs `BASE_PACKAGES` (the three above plus SciPy, statsmodels, seaborn, scikit-learn and IPython), streaming lines to the renderer over `python-log`. Changing `pythonPath` in Settings restarts the kernel.
+`setupManagedEnv()` makes the managed environment with uv, which ships inside the app, so nobody has to install Python. `uv venv --python 3.12 --managed-python --seed` downloads a standalone CPython (Astral's builds) into `userData/python-runtimes/` and creates the venv from it; `--managed-python` never picks a Python from the system, and `--seed` puts pip in the venv for code that runs it. Then `uv pip install` installs `BASE_PACKAGES` (the three above plus SciPy, statsmodels, seaborn, scikit-learn and IPython), streaming lines to the renderer over `python-log`. On a fast connection it all takes seconds. uv's cache is `userData/uv-cache/`, and `UV_NO_CONFIG` keeps a user's own uv settings out of it. Changing `pythonPath` in Settings restarts the kernel.
+
+`findUv()` in `uv.ts` finds uv: in the packaged app's resources (`resources/uv/uv`, or `uv.exe` on Windows), or under `build/uv/` in a development checkout. `scripts/fetch-uv.mjs` puts it there, at a pinned version with pinned SHA-256s: the build scripts fetch it for their platform (a universal binary for the Mac, x64 and Arm64 for Windows), and `pnpm dev` for the machine it runs on. Without uv, a checkout that couldn't fetch it, `setupManagedEnv()` makes the venv from the newest system Python and pip-installs the packages, as it did before.
+
+The agent's package installs go through uv too when the kernel runs the managed environment. A Python the user chose in Settings keeps its own pip.
 
 When `BASE_PACKAGES` grows, an existing managed environment doesn't pick up the new packages on its own. The update in Settings > Python runs `setupManagedEnv()` again, which installs the whole list into the existing venv.
 

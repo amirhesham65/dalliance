@@ -31,6 +31,7 @@ import { folderForNewNotebook, newNotebookPath, notebookInProject, notebookPathI
 import { isBroadFolder } from './harness/workspace'
 import { OpenQueue, notebookFromArgv } from './open-files'
 import { NotebookSession } from './session'
+import { findUv } from './kernel/uv'
 import { SettingsStore } from './settings'
 import { Updates } from './updates'
 import { copyIntoUploads } from './uploads'
@@ -91,6 +92,7 @@ const session = new NotebookSession({
   },
   prepareImage,
   chartTheme: () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'),
+  uv: findUv({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath(), userData: app.getPath('userData') }),
 })
 
 /** Paths from the renderer are only trusted to name a notebook file. Anything else goes through the Save dialog. */

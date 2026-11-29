@@ -31,7 +31,7 @@ export const faqs: [string, string][] = [
   ],
   [
     'What do I need to run it?',
-    "A Mac or a Windows PC (x64 or Arm) with Python 3.9 or newer, and a Dalliance account. On first launch Dalliance finds your Python and installs pandas, NumPy, SciPy, statsmodels, matplotlib and seaborn into a private environment, so it doesn't touch anything else on your Mac.",
+    "A Mac or a Windows PC (x64 or Arm), and a Dalliance account. You don't need to install Python: on first launch Dalliance downloads its own, with pandas, NumPy, SciPy, statsmodels, matplotlib and seaborn, into a private folder, so it doesn't touch anything else on your computer. You can point it at your own Python instead.",
   ],
   [
     'What does it cost?',

@@ -9,9 +9,9 @@ pnpm --filter @dalliance/desktop dist:mac
 pnpm --filter @dalliance/desktop dist:win
 ```
 
-`dist:mac` clears `dist/` and `dist-electron/`, runs the production build, and calls `electron-builder --mac`. The output in `apps/desktop/release/` is `Dalliance.dmg`, plus the update files `Dalliance.zip`, `Dalliance.zip.blockmap` and `latest-mac.yml`.
+`dist:mac` clears `dist/` and `dist-electron/`, fetches a universal uv into `build/uv/mac/` (see [kernel.md](kernel.md#finding-python)), runs the production build, and calls `electron-builder --mac`. The output in `apps/desktop/release/` is `Dalliance.dmg`, plus the update files `Dalliance.zip`, `Dalliance.zip.blockmap` and `latest-mac.yml`.
 
-`dist:win` clears the same folders and `release/`, builds, and calls `electron-builder --win` once per architecture, since one call with both would make a single installer carrying both apps. The output is `Dalliance-Setup-x64.exe` and `Dalliance-Setup-arm64.exe`. It runs on a Mac too: electron-builder cross-builds Windows installers without Wine, unsigned. Nothing in the app is native code, so the Arm64 build needs no Arm machine.
+`dist:win` clears the same folders and `release/`, fetches uv for x64 and Arm64 into `build/uv/`, builds, and calls `electron-builder --win` once per architecture, since one call with both would make a single installer carrying both apps. The output is `Dalliance-Setup-x64.exe` and `Dalliance-Setup-arm64.exe`. It runs on a Mac too: electron-builder cross-builds Windows installers without Wine, unsigned. Nothing in the app is native code, so the Arm64 build needs no Arm machine.
 
 electron-builder reads its config from the `build` key in `apps/desktop/package.json`:
 
@@ -26,6 +26,7 @@ electron-builder reads its config from the `build` key in `apps/desktop/package.
 | `artifactName` | `${productName}.${ext}` | A stable name, so the download link never changes |
 | `extendInfo` | `NSDocumentsFolderUsageDescription` | macOS asks before the app creates `Documents/Dalliance Notebooks` |
 | `fileAssociations` | `.ipynb`, named "Jupyter Notebook", role `Editor` | Finder and File Explorer list Dalliance under Open With for notebooks. The main process handles the `open-file` event on a Mac and the file in `argv` on Windows |
+| `mac.extraResources`, `win.extraResources` | `build/uv/mac`, `build/uv/win-${arch}`, to `uv` | Ships uv in the app's resources, so the app can set up its own Python. The Mac's is one universal binary, so the universal merge sees the same file in both halves |
 | `win.target` | `nsis` | A standard Windows installer |
 | `nsis` | `oneClick`, per user, with Desktop and Start menu shortcuts | No questions and no admin rights: it installs to the user's AppData and opens the app. Uninstalling keeps the app's data |
 | `win.artifactName`, `nsis.artifactName` | `${productName}-Setup-${arch}.${ext}` | Stable names, so the download links never change |

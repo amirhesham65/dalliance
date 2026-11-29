@@ -2,7 +2,7 @@
 
 ## Setup
 
-You need Node 24 or newer, pnpm 10 and Python 3.9 or newer. The root `package.json` pins `pnpm@10.11.0`, so `corepack enable` picks the right one.
+You need Node 24 or newer and pnpm 10. The app downloads its own Python through uv (see [kernel.md](kernel.md#finding-python)); Python 3.9 or newer on the machine is only needed for the real-Python kernel tests. The root `package.json` pins `pnpm@10.11.0`, so `corepack enable` picks the right one.
 
 ```bash
 pnpm install
@@ -34,7 +34,7 @@ The root scripts run through Turborepo, in dependency order, with caching. The t
 
 | Command | Does |
 | --- | --- |
-| `pnpm dev` | The desktop app: Vite and Electron with hot reload. The website (`pnpm --filter @dalliance/web dev`, `:3100`), the cloud site (`pnpm --filter @dalliance/cloud dev`, `:3200`), the admin app (`pnpm --filter @dalliance/admin dev`, `:3300`) and the backend (`npx convex dev` in `packages/backend`) start on their own, since the last three need their deployment settings |
+| `pnpm dev` | The desktop app: Vite and Electron with hot reload. It first fetches uv for this machine into `apps/desktop/build/uv/`, once (`pnpm --filter @dalliance/desktop fetch-uv` does only that). The website (`pnpm --filter @dalliance/web dev`, `:3100`), the cloud site (`pnpm --filter @dalliance/cloud dev`, `:3200`), the admin app (`pnpm --filter @dalliance/admin dev`, `:3300`) and the backend (`npx convex dev` in `packages/backend`) start on their own, since the last three need their deployment settings |
 | `pnpm test` | Every test suite. See [testing.md](testing.md) |
 | `pnpm typecheck` | `tsc` in every package |
 | `pnpm lint` | oxlint in every package, with the root `.oxlintrc.json` |
@@ -52,7 +52,7 @@ pnpm turbo run test --filter @dalliance/shared
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`. It runs the same job on Ubuntu and macOS, each with Node 24 and Python 3.12: it installs pandas, NumPy, matplotlib and IPython 8 or 9, then runs `pnpm turbo run lint typecheck test build`. One platform failing doesn't cancel the other. A newer push to the same branch cancels the runs in progress. It covers every package, so the backend's contract check runs in the same job as the app that depends on it.
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`. It runs the same job on Ubuntu, macOS and Windows, each with Node 24 and Python 3.12: it installs pandas, NumPy, matplotlib and IPython 8 or 9, then runs `pnpm turbo run lint typecheck test build`. One platform failing doesn't cancel the other. A newer push to the same branch cancels the runs in progress. It covers every package, so the backend's contract check runs in the same job as the app that depends on it.
 
 The real-Python kernel tests run in CI. The paid end-to-end test doesn't. Run the same checks locally before you push:
 

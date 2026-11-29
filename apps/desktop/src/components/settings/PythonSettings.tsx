@@ -38,7 +38,7 @@ export function PythonSettings({ api, settings }: { api: DallianceApi; settings:
     ? 'Looking for Python…'
     : python.python
       ? `Python ${python.version}, ${python.source === 'managed' ? "the app's own environment" : python.source === 'settings' ? 'from the path below' : 'found on this computer'}.${python.missingPackages.length ? ` Missing ${python.missingPackages.join(', ')}.` : ''}`
-      : 'No Python found.'
+      : 'No Python yet. Set up the private environment below.'
 
   return (
     <>
@@ -54,7 +54,7 @@ export function PythonSettings({ api, settings }: { api: DallianceApi; settings:
         <span className="flex-1">{status}</span>
       </div>
       <Group>
-        <Row label="A private environment" description="Made in the app's data folder with pandas, NumPy and matplotlib. Takes about a minute.">
+        <Row label="A private environment" description="Dalliance downloads its own Python with pandas, NumPy, SciPy and matplotlib into its data folder. Nothing else to install, and nothing else on this computer changes. Takes about a minute.">
           <Button size="sm" variant={ready ? 'outline' : 'default'} disabled={installing} onClick={() => void setup()}>
             {installing && <Loader2 className="animate-spin" />}
             {installing ? 'Setting up…' : python?.managedEnvExists ? 'Update' : 'Set up'}

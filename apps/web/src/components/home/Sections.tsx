@@ -653,7 +653,7 @@ const versus: [string, string, string][] = [
   ['What you get', 'Code changes to read and approve', 'The answer, its chart and its table, with the code underneath'],
   ['Is it right?', 'Yours to check in the code', 'It tests every cell, checks its own charts and flags each assumption'],
   ['A year from now', 'Depends on your scripts and setup', 'One click reruns everything and tells you what changed'],
-  ['Getting started', 'Install a command-line tool, set up Git and Python', 'Download the app for Mac or Windows. It installs the science libraries for you.'],
+  ['Getting started', 'Install a command-line tool, set up Git and Python yourself', 'Download the app for Mac or Windows. It sets up Python and the science libraries for you.'],
 ]
 
 /** Dalliance next to the coding agents researchers may have heard of, as a plain table */

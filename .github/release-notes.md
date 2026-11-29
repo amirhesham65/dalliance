@@ -12,4 +12,4 @@ For Macs with Apple Silicon or Intel, and Windows PCs with x64 or Arm processors
 
 **On both**
 
-Dalliance needs Python 3.9 or newer. It can set up its own environment on first launch. On Windows, get Python from python.org and tick "Add python.exe to PATH" when installing it.
+There's no Python to install. On first launch Dalliance downloads its own Python and the science libraries into its data folder, in about a minute. You can point it at your own Python in Settings instead.
