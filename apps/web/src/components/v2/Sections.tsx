@@ -4,7 +4,7 @@ import { MARK_SQUARES } from '@dalliance/brand/mark'
 import { CoverImage } from '../CoverImage'
 import { formatDate, type Post } from '@/lib/blog'
 import { site } from '@/lib/site'
-import { ClaudeLogo, GeminiLogo, OpenAILogo } from './ModelLogos'
+import { ClaudeLogo, GeminiLogo, MoreMakers, OpenAILogo } from './ModelLogos'
 import { BigMark, Download, band, h1, h2, serif, wrap } from './parts'
 
 const card = 'demo rounded-xl bg-(--a-bg) text-(--a-fg) shadow-(--a-shadow) font-sans'
@@ -532,6 +532,7 @@ export function Privacy() {
                     GPT
                   </li>
                 </ul>
+                <MoreMakers className="mt-3" />
                 {zdr && (
                   <p className="mt-4 flex items-center gap-2 text-[13px] font-medium text-(--a-go)">
                     <ShieldIcon className="size-4 shrink-0" />
@@ -708,7 +709,7 @@ export function Pricing() {
 
         <ul className="self-center border-b border-(--v-line)">
           <PriceRow detail="All included. No account to set up with each company.">
-            <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <span className="flex items-center gap-2">
                 <ClaudeLogo className="size-5" />
                 Claude
@@ -721,6 +722,7 @@ export function Pricing() {
                 <OpenAILogo className="size-5" />
                 GPT
               </span>
+              <MoreMakers />
             </span>
           </PriceRow>
           <PriceRow detail="As 1,000 credits, about a cent each. Turn on costs to see what each cell used.">$10 of AI use every month</PriceRow>
