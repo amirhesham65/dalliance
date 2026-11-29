@@ -460,15 +460,7 @@ export function Privacy() {
           </div>
         </div>
 
-        <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2 text-center text-[14px] text-(--v-muted)">
-          <li>Dalliance never stores your prompts or answers.</li>
-          <li>Patient data? Use de-identified data.</li>
-          <li>
-            <Link href="/privacy" className="text-(--v-ink) underline underline-offset-4 hover:no-underline">
-              How your data is handled
-            </Link>
-          </li>
-        </ul>
+        <p className="mt-8 text-center text-[14px] text-(--v-muted)">Dalliance never stores your prompts or answers.</p>
       </div>
     </section>
   )
