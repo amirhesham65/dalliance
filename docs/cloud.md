@@ -7,7 +7,7 @@ All of it lives in this repo:
 | Part | Code | Does |
 | --- | --- | --- |
 | The app's client | `apps/desktop/electron/cloud/`, `cloudGateway()` in `electron/harness/model.ts` | Signs in, follows the plan, runs models through the proxy, counts credits for Show costs |
-| The cloud site | `apps/cloud`, `@dalliance/cloud` | cloud.dalliance.io: the sign-in and billing pages, `/api/auth/*` proxied to Convex, the model proxy at `/api/ai/*` with zero data retention, and `/api/config`. Next.js 16 on port 3200 |
+| The cloud site | `apps/cloud`, `@dalliance/cloud` | cloud.dalliance.io: the sign-in and billing pages, `/api/auth/*` proxied to Convex, the model proxy at `/api/ai/*` (zero data retention when on, see below), and `/api/config`. Next.js 16 on port 3200 |
 | The backend | `packages/backend`, `@dalliance/backend` | Convex: Better Auth accounts, Polar billing, and the usage ledger behind the credits |
 | The contract | `packages/shared/src/cloud.ts`, `packages/shared/src/cloud-api.ts` | The names, constants and shapes all three sides import. See [The contract](#the-contract) |
 
@@ -67,7 +67,7 @@ The proxy checks the plan before each call and records its cost afterwards. Refu
 
 ### Zero data retention
 
-Every model call runs with zero data retention. The proxy enforces it, not the app: it sets the gateway's `zeroDataRetention` flag on every call, overwriting whatever the app sent, and only offers models with a zero-data-retention provider. They must also read images, since the agent looks at the charts it draws and the images in the notebook's folder. Its model list leaves the others out, and a call to one is refused with 403. So the app sends no flag of its own, and there's no setting for it. How the proxy does it is in [billing.md](billing.md#zero-data-retention).
+With zero data retention on, every model call runs with it. Production runs without it for now (`ZERO_DATA_RETENTION=off`, see [billing.md](billing.md#zero-data-retention)). The proxy enforces it, not the app: it sets the gateway's `zeroDataRetention` flag on every call, overwriting whatever the app sent, and only offers models with a zero-data-retention provider. They must also read images, since the agent looks at the charts it draws and the images in the notebook's folder. Its model list leaves the others out, and a call to one is refused with 403. So the app sends no flag of its own, and there's no setting for it. How the proxy does it is in [billing.md](billing.md#zero-data-retention).
 
 - `loadModels()` in the store moves a saved model the list doesn't offer, typed in or saved before the list changed, back to the default, and says so in a notice.
 - The agent sends no refusal fallback. The gateway drops the option today, and the model Anthropic picks for `fallbacks: 'default'` isn't published, so it couldn't be held to the list. A fallback would need an explicit list of models the proxy offers.
@@ -101,7 +101,7 @@ So renaming a function or changing a shape fails typecheck or tests on both side
 | --- | --- |
 | `GET /api/config` | `{ convexUrl }`, the deployment the plan comes from. Asked once per launch, so the Cloud URL is the only thing a build knows |
 | `/api/auth/*` | Better Auth: `get-session`, `sign-out`, `electron/token`, `convex/token` |
-| `POST /api/ai/language-model` | Model calls, in AI Gateway's protocol, with the account's Convex JWT as the key. Always run with zero data retention, see [billing.md](billing.md#zero-data-retention) |
+| `POST /api/ai/language-model` | Model calls, in AI Gateway's protocol, with the account's Convex JWT as the key. With zero data retention when it's on, see [billing.md](billing.md#zero-data-retention) |
 | `GET /api/ai/config` | The model list, same auth, with only the models that qualify for zero data retention. Needs a sign-in, not a plan |
 
 Refusals from `/api/ai` use the gateway's error shape with `type: "dalliance_account"`: 400 a call that isn't valid JSON, 401 signed out, 402 no plan or out of credits, 403 a model that doesn't qualify for zero data retention, 404 not a route, 502 upstream trouble, 503 not configured or hosted models unavailable (such as the gateway refusing zero data retention on an unpaid Vercel plan). The message is written for the user.

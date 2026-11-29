@@ -15,6 +15,10 @@ describe('workspace access', () => {
       expect(isBroadFolder('C:\\')).toBe(true)
       expect(isBroadFolder('D:\\Data')).toBe(true)
       expect(isBroadFolder('D:\\Data\\trial')).toBe(false)
+      expect(isBroadFolder('\\\\server\\share')).toBe(true)
+      expect(isBroadFolder('\\\\server\\share\\Data')).toBe(true)
+      expect(isBroadFolder('\\\\server\\share\\Data\\trial')).toBe(false)
+      expect(isBroadFolder(path.join(homedir(), 'ONEDRIVE', 'documents'))).toBe(true)
     }
     expect(await listFiles(path.join(homedir(), 'Documents'))).toEqual([BROAD_FOLDER_MESSAGE])
   })

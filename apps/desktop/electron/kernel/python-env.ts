@@ -97,6 +97,15 @@ async function version(python: string, exec: Exec = realExec): Promise<string | 
   }
 }
 
+async function hasPip(python: string, exec: Exec = realExec): Promise<boolean> {
+  try {
+    await exec(python, ['-m', 'pip', '--version'], { timeout: 15000 })
+    return true
+  } catch {
+    return false
+  }
+}
+
 const parts = (v: string) => v.split('.').map(Number)
 
 /** Negative when `a` is older than `b`, zero when they're equal. */
@@ -216,9 +225,23 @@ class CommandError extends Error {
   }
 }
 
+/** uv settings from the user's environment that are about reaching the network, not what gets installed, so they're kept. */
+const KEPT_UV_SETTINGS = new Set(['UV_NATIVE_TLS', 'UV_SYSTEM_CERTS', 'UV_HTTP_TIMEOUT'])
+
+/**
+ * The environment for a command. For the bundled uv (an `env` with UV_ settings), the user's own UV_ settings are left
+ * out, like their uv.toml: UV_OFFLINE or an index that isn't reachable would stop the app downloading its Python.
+ * PATH, proxies and certificate settings come through.
+ */
+export function commandEnv(env: Record<string, string>, parent: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const forUv = Object.keys(env).some((key) => key.startsWith('UV_'))
+  const inherited = forUv ? Object.fromEntries(Object.entries(parent).filter(([key]) => !key.startsWith('UV_') || KEPT_UV_SETTINGS.has(key))) : parent
+  return { ...inherited, PIP_DISABLE_PIP_VERSION_CHECK: '1', ...env }
+}
+
 function stream(cmd: string, args: string[], onLog: (line: string) => void, env: Record<string, string> = {}): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { env: { ...process.env, PIP_DISABLE_PIP_VERSION_CHECK: '1', ...env } })
+    const child = spawn(cmd, args, { env: commandEnv(env) })
     // Kept for the error, so a caller can tell why it failed
     const tail: string[] = []
     const forward = (chunk: Buffer) => {
@@ -258,6 +281,10 @@ export async function setupManagedEnv(envDir: string, onLog: (line: string) => v
       onLog(`Creating a Python environment with ${system}`)
       await stream(system, ['-m', 'venv', envDir], onLog)
     }
+  } else if (uv && !(await hasPip(python))) {
+    // A setup that stopped after making the Python but before seeding pip. uv doesn't need it, but %pip in a cell does
+    onLog('Adding pip to the environment')
+    await installPackages(python, ['pip'], onLog, uv)
   }
   await installPackages(python, BASE_PACKAGES.map(pipSpec), onLog, uv)
   return python

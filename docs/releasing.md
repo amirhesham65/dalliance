@@ -5,9 +5,11 @@ Dalliance ships as one universal `.dmg` for Apple Silicon and Intel Macs, and tw
 ## Build the installers
 
 ```bash
-pnpm --filter @dalliance/desktop dist:mac
 pnpm --filter @dalliance/desktop dist:win
+pnpm --filter @dalliance/desktop dist:mac
 ```
+
+In that order: `dist:win` empties `release/` first, so run after `dist:mac` it would delete the Mac outputs.
 
 `dist:mac` clears `dist/` and `dist-electron/`, fetches a universal uv into `build/uv/mac/` (see [kernel.md](kernel.md#finding-python)), runs the production build, and calls `electron-builder --mac`. The output in `apps/desktop/release/` is `Dalliance.dmg`, plus the update files `Dalliance.zip`, `Dalliance.zip.blockmap` and `latest-mac.yml`.
 
@@ -52,11 +54,11 @@ Publishing there needs the `RELEASES_TOKEN` repository secret: a fine-grained pe
 
 To put an older build back, delete the newer release in `dalliance-releases` (or mark it as a pre-release), and `latest` falls back to the one before.
 
-Before tagging, it's worth building the installers locally and checking that the app launches, finds Python, and runs a cell, on a Mac and on a Windows PC. CI runs the tests on both but doesn't open the app.
+Before tagging, it's worth building the installers locally and checking that the app launches, sets up its own Python, and runs a cell, on a Mac and on a Windows PC. CI runs the tests on both but doesn't open the app.
 
 ### Install notes
 
-The app isn't notarized, so macOS blocks the first launch. Every release needs to tell users to open System Settings > Privacy & Security and click Open Anyway, once. The Windows installers aren't signed either, so SmartScreen may say it protected the PC; users click More info, then Run anyway, once. A code signing certificate removes that, and it's on the checklist below. Every release also needs to say the app wants Python 3.9 or newer, from python.org on Windows with Add python.exe to PATH ticked. `.github/release-notes.md` has the wording, and every release in `dalliance-releases` starts from it.
+The app isn't notarized, so macOS blocks the first launch. Every release needs to tell users to open System Settings > Privacy & Security and click Open Anyway, once. The Windows installers aren't signed either, so SmartScreen may say it protected the PC; users click More info, then Run anyway, once. A code signing certificate removes that, and it's on the checklist below. There's no Python to install: the app ships uv, which downloads Python 3.12 and the science libraries into the app's data folder on first launch (see [kernel.md](kernel.md)). Every release says so. A Python the user already has, 3.9 or newer (on Windows from python.org with Add python.exe to PATH ticked), is only a fallback they can choose in Settings. `.github/release-notes.md` has the wording, and every release in `dalliance-releases` starts from it.
 
 ## Update notices
 

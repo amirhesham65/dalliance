@@ -1005,13 +1005,22 @@ def run_command(cmd, on_text):
 
 def stop_command(process):
     """SIGINT the command's process group, then SIGKILL it if it hasn't gone within a second. Windows has neither
-    process groups nor SIGKILL, so there the command is terminated at once."""
+    process groups nor SIGKILL, so there the command's whole tree is ended at once: the process is cmd.exe (shell=True),
+    and killing only it would leave what it started running."""
     global interruptible
     was, interruptible = interruptible, False  # a second Stop mustn't cut this short
     try:
         for sig in (signal.SIGINT, signal.SIGKILL) if hasattr(os, "killpg") else (None,):
             try:
                 if sig is None:
+                    # While cmd.exe is alive, taskkill can still find its children. /T takes them, /F doesn't ask
+                    try:
+                        subprocess.run(
+                            ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+                        )
+                    except (OSError, subprocess.SubprocessError):
+                        pass
                     process.kill()
                 else:
                     os.killpg(process.pid, sig)

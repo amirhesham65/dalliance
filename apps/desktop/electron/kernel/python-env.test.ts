@@ -24,12 +24,27 @@ vi.mock('node:child_process', async (importOriginal) => {
   }
 })
 
-const { BASE_PACKAGES, EXTERNALLY_MANAGED_MESSAGE, REQUIRED_PACKAGES, findSystemPython, installPackages, isPackageSpec, missingPackages, pipSpec } =
+const { BASE_PACKAGES, EXTERNALLY_MANAGED_MESSAGE, REQUIRED_PACKAGES, commandEnv, findSystemPython, installPackages, isPackageSpec, missingPackages, pipSpec } =
   await import('./python-env')
 
 beforeEach(() => {
   spawned.length = 0
   nextExit = { code: 0, stderr: '' }
+})
+
+describe('commandEnv', () => {
+  const parent = { PATH: '/bin', HTTPS_PROXY: 'http://proxy', UV_OFFLINE: '1', UV_INDEX_URL: 'http://mirror', UV_NATIVE_TLS: '1' }
+
+  it("leaves the user's own uv settings out of the bundled uv's calls, but keeps the network ones", () => {
+    const env = commandEnv({ UV_NO_CONFIG: '1' }, parent)
+    expect(env).toMatchObject({ PATH: '/bin', HTTPS_PROXY: 'http://proxy', UV_NATIVE_TLS: '1', UV_NO_CONFIG: '1' })
+    expect(env.UV_OFFLINE).toBeUndefined()
+    expect(env.UV_INDEX_URL).toBeUndefined()
+  })
+
+  it('passes everything through for a command that is not uv', () => {
+    expect(commandEnv({}, parent)).toMatchObject(parent)
+  })
 })
 
 describe('isPackageSpec', () => {
