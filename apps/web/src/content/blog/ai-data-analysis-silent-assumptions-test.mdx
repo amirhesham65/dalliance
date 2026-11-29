@@ -6,7 +6,11 @@ author: "Amir Hesham"
 samples: [preclinical_assay_messy.csv, silent_assumptions_audit.ipynb]
 ---
 
+import light from './ai-data-analysis-silent-assumptions-test/cover-light.webp'
+import dark from './ai-data-analysis-silent-assumptions-test/cover-dark.webp'
 import assumption_fork_comparison from './ai-data-analysis-silent-assumptions-test/assumption_fork_comparison.png'
+
+export const cover = { light, dark, alt: "A signpost with blank arrows at a fork in snowy paths, under a night sky splitting into streams of light." }
 
 When an AI coding agent makes a mistake in a web app, the test suite fails or the build breaks. When an AI analysis script makes a mistake on lab data, the code runs with exit code 0, prints a crisp p-value, and hands you a clean chart.
 

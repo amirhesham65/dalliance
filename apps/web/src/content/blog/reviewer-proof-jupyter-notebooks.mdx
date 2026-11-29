@@ -6,6 +6,11 @@ author: "Amir Hesham"
 samples: [preclinical_cohort_study.csv, reviewer_proof_verified.ipynb]
 ---
 
+import light from './reviewer-proof-jupyter-notebooks/cover-light.webp'
+import dark from './reviewer-proof-jupyter-notebooks/cover-dark.webp'
+
+export const cover = { light, dark, alt: "A stone sundial on snow at the center of repeating rings of light in the night sky." }
+
 You submit a manuscript in October, feel relieved for five minutes, and move on to the next experiment. In April, Reviewer 2 asks for a per-protocol sensitivity analysis excluding five deviated samples and a check on Batch 1 alone. You reopen your Jupyter notebook, hit Run All, and watch it crash on a renamed column, or worse, run cleanly and print a slightly different confidence interval than Table 2.
 
 That failure is normal in standard notebooks. When Pimentel and colleagues tested roughly 1.4 million Jupyter notebooks from GitHub, only about 24% ran without errors and about 4% reproduced the same outputs. The culprits are almost always the same four things: unpinned package versions, hidden out-of-order cell state, unseeded randomness, and raw CSV files that quietly changed on disk.

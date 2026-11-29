@@ -6,7 +6,11 @@ author: "Amir Hesham"
 samples: [qpcr_ct_results.csv, qpcr_ddct_verified.ipynb]
 ---
 
+import light from './qpcr-delta-delta-ct-analysis-python/cover-light.webp'
+import dark from './qpcr-delta-delta-ct-analysis-python/cover-dark.webp'
 import qpcr_fold_change from './qpcr-delta-delta-ct-analysis-python/qpcr_fold_change.png'
+
+export const cover = { light, dark, alt: "A rack of three glowing test tubes on snow, with a double helix of light spiralling up into the night sky." }
 
 Most qPCR spreadsheet templates break in two predictable places: someone runs a t-test directly on raw `2^-ddCt` fold changes instead of `dCt`, and a single pipetting bubble in one technical triplicate drags the biological replicate down without anyone noticing. Fixing both takes less than 40 lines of Python, as long as your QC rules and housekeeping gene choice stay visible on screen.
 

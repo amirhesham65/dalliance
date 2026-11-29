@@ -6,7 +6,11 @@ author: "Amir Hesham"
 samples: [dose_response_assay.csv, ic50_dose_response_verified.ipynb]
 ---
 
+import light from './ic50-dose-response-curve-python/cover-light.webp'
+import dark from './ic50-dose-response-curve-python/cover-dark.webp'
 import ic50_curve from './ic50-dose-response-curve-python/ic50_curve.png'
+
+export const cover = { light, dark, alt: "A glowing laboratory flask on snow, with a sweep of light rising from it in an S-shaped curve." }
 
 Fitting an IC50 curve in Python takes ten lines of `scipy.optimize.curve_fit`, yet two scientists running the exact same plate can walk away with IC50 values nearly 40% apart. The difference is rarely the math library; it comes from silent choices about whether the bottom asymptote is fixed at 0%, how vehicle controls are handled on a log axis, and what happens to one bad well at high dose.
 
