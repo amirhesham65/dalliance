@@ -9,7 +9,8 @@
     "build": "next build",
     "start": "next start --port 3100",
     "typecheck": "next typegen && tsc --noEmit",
-    "lint": "oxlint -c ../../.oxlintrc.json"
+    "lint": "oxlint -c ../../.oxlintrc.json",
+    "check:canonicals": "node scripts/check-canonicals.mjs"
   },
   "dependencies": {
     "@dalliance/brand": "workspace:*",

@@ -208,6 +208,12 @@ Every post is built ahead of time: `generateStaticParams` lists them, and `dynam
 
 Every page has a title, a description, a canonical URL, Open Graph and Twitter tags, and a social card. Keep titles within 60 characters and descriptions within 160, which is what search results show: the layout's defaults, `site.title` and `site.description`, are the home page's. Metadata merges shallowly, so a page that sets `openGraph` or `alternates` restates the whole block, and one that sets `openGraph` needs its own `opengraph-image.tsx` and `twitter-image.tsx`, or it loses the inherited card. `feedAlternate` in `blog.ts` puts the feed in every page's `<head>`; a page that sets its own `alternates` spreads it in again.
 
+### Canonical URLs
+
+Each indexed page sets `alternates.canonical` to its own path, a constant string, which `metadataBase` makes absolute: the home page `/` (rendered `https://dalliance.io`), `/blog`, `/blog/<slug>` and `/privacy`. A canonical never carries a query, so `?ref=`, `utm_*` or anything else a visitor arrives with never reaches it; the pages are static, so a request's query can't reach their HTML at all. The layout sets no canonical, because a layout's would reach every page that doesn't set its own, the 404 included, and point it at the home page. The 404 has none, and is `noindex`. A new page sets its own canonical, and restates `types: feedAlternate` beside it.
+
+`pnpm --filter @dalliance/web check:canonicals`, after `next build`, reads every prerendered page in `.next/server/app` and fails if a page's canonical isn't exactly its own clean URL, or if the 404 has one. `scripts/check-canonicals.mjs` holds it.
+
 The social card, `socialCard()` in `card.tsx`, is the site's look on the light canvas: the mark and name, a Geist Serif headline with one sentence per line, a line under it and a footer. It can't read WOFF2, which is all the `geist` package ships, so Geist Serif Regular is converted once to `src/assets/fonts/GeistSerif-Regular.ttf`; Inter stands in for Manrope. The blog, each post and the privacy page pass their own headline and tagline.
 
 Structured data, through `jsonLdScript()` in `seo.ts`:

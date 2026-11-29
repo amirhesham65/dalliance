@@ -24,7 +24,9 @@ export const metadata: Metadata = {
   authors: [{ name: site.author }],
   creator: site.author,
   category: 'technology',
-  alternates: { canonical: '/', types: feedAlternate },
+  // No canonical here: one in the layout would reach every page that doesn't set its own, the 404 included, and
+  // point it at the home page. Each indexed page sets its own clean path, which metadataBase makes absolute
+  alternates: { types: feedAlternate },
   openGraph: {
     type: 'website',
     siteName: site.name,
