@@ -170,15 +170,14 @@
     .site-ink { animation: site-ink linear both; animation-timeline: view(); animation-range: cover calc(24% + var(--i) * 2%) cover calc(32% + var(--i) * 2%); }
     .site-away { animation: site-away linear both; animation-timeline: view(); animation-range: cover 56% cover 80%; }
 
-    /* The closing mark, on the closing block's own timeline: each square's cluster lands along the diagonal, then
-       its crosses turn into dots. It runs over the block's contain range, from the block fully on screen to its top
-       reaching the top of the screen, since the mark sits at the block's bottom and would play out of view while the
-       block enters. --d is the square's step along the diagonal, 1 to 9 */
-    .site-closing { view-timeline-name: --site-closing; }
+    /* The closing mark, on each mark's own timeline as it crosses the screen: each square's cluster lands along the
+       diagonal, starting once about two thirds of the mark is in view, then its crosses turn into dots. --d is the
+       square's step along the diagonal, 1 to 9 */
+    .site-mark { view-timeline-name: --site-mark; }
     .site-cluster, .site-cross, .site-settle { transform-box: fill-box; transform-origin: center; }
-    .site-cluster { animation: site-cluster linear both; animation-timeline: --site-closing; animation-range: contain calc(var(--d) * 5%) contain calc(15% + var(--d) * 5%); }
-    .site-cross { animation: site-cross linear both; animation-timeline: --site-closing; animation-range: contain calc(20% + var(--d) * 5%) contain calc(35% + var(--d) * 5%); }
-    .site-settle { animation: site-settle linear both; animation-timeline: --site-closing; animation-range: contain calc(20% + var(--d) * 5%) contain calc(35% + var(--d) * 5%); }
+    .site-cluster { animation: site-cluster linear both; animation-timeline: --site-mark; animation-range: cover calc(15% + var(--d) * 3%) cover calc(25% + var(--d) * 3%); }
+    .site-cross { animation: site-cross linear both; animation-timeline: --site-mark; animation-range: cover calc(28% + var(--d) * 3%) cover calc(38% + var(--d) * 3%); }
+    .site-settle { animation: site-settle linear both; animation-timeline: --site-mark; animation-range: cover calc(28% + var(--d) * 3%) cover calc(38% + var(--d) * 3%); }
   }
 }
 @keyframes site-marquee { to { transform: translateX(-50%); } }

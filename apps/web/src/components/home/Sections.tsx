@@ -859,14 +859,14 @@ export function Articles({ posts }: { posts: Post[] }) {
 
 /** The mark drawn in dots and crosses: each of its squares becomes a small cluster on the dotted ground */
 /**
- * As the closing block scrolls in, each square's cluster lands along the same diagonal the hero's mark builds on, then
+ * As the mark scrolls into view, each square's cluster lands along the same diagonal the hero's mark builds on, then
  * its crosses (questions) turn into dots (proof): every cross has a hidden dot at its place that grows in as it goes.
  * `--d` is the square's step along the diagonal. Still, with the crosses, without scroll timelines or with reduced
  * motion. See .site-cluster, .site-cross and .site-settle in globals.css
  */
 function DotMark({ className = '', scale = 4 }: { className?: string; scale?: number }) {
   return (
-    <svg viewBox={`-1 -1 ${6 * scale + 1} ${7 * scale + 1}`} className={`block ${className}`} aria-hidden>
+    <svg viewBox={`-1 -1 ${6 * scale + 1} ${7 * scale + 1}`} className={`site-mark block ${className}`} aria-hidden>
       {MARK_SQUARES.map(([sx, sy]) => (
         <g key={`${sx}-${sy}`} className="site-cluster" style={{ '--d': sx + sy } as CSSProperties}>
           {Array.from({ length: scale * scale }, (_, n) => {
@@ -891,8 +891,8 @@ function DotMark({ className = '', scale = 4 }: { className?: string; scale?: nu
 
 export function Closing() {
   return (
-    <section aria-labelledby="closing" className="site-closing p-4 sm:p-8">
-      <div className="site-dots relative overflow-hidden rounded-[30px] bg-(--s-tile)">
+    <section aria-labelledby="closing" className="p-4 sm:p-8">
+      <div className="site-dots relative overflow-clip rounded-[30px] bg-(--s-tile)">
         <DotMark className="absolute bottom-0 left-[3%] h-[62%] max-lg:opacity-40 max-sm:hidden" scale={4} />
         <DotMark className="absolute right-[18%] bottom-0 h-[24%] max-sm:hidden" scale={2} />
         <div className="relative flex min-h-[420px] flex-col items-center justify-center px-6 py-20 text-center sm:min-h-[520px]">
