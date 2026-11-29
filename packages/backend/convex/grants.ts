@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel'
 import { type QueryCtx, internalMutation } from './_generated/server'
+import { polar } from './billing'
 import { DISPOSABLE_DOMAINS } from './disposableDomains'
 
 // Starter: free credits once per person, with no card. A grant is issued on the account's first model call, when
@@ -81,7 +82,8 @@ export function ipKey(raw: string | null | undefined): string | null {
 
 /**
  * A keyed hash of the caller's address, HMAC-SHA-256 with STARTER_IP_SECRET, so the database never holds the IP
- * itself and the hash can't be reversed by trying every address. Null without an address or the secret.
+ * itself. Without the secret, trying every address gets nowhere; with it, the IPv4 space is small enough to search,
+ * so the secret must stay on the deployment. Null without an address or the secret.
  */
 export async function hashIp(ip: string | null | undefined, secret = env('STARTER_IP_SECRET')): Promise<string | null> {
   const key = ipKey(ip)
@@ -92,12 +94,17 @@ export async function hashIp(ip: string | null | undefined, secret = env('STARTE
   return Array.from(signature, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-/** Why an account gets no Starter grant. `off`: STARTER_CREDITS is 0. `no_ip`: the caller's address wasn't known. */
-export type Ineligible = 'off' | 'unverified' | 'invalid_email' | 'disposable' | 'email_used' | 'no_ip' | 'ip_cap'
+/**
+ * Why an account gets no Starter grant. `off`: STARTER_CREDITS is 0. `paid_before`: the account has had a paid
+ * subscription, in any status. `no_ip`: the caller's address wasn't known.
+ */
+export type Ineligible = 'off' | 'paid_before' | 'unverified' | 'invalid_email' | 'disposable' | 'email_used' | 'no_ip' | 'ip_cap'
 
 /** What decides a grant, gathered from the account and the ledger. */
 export interface Eligibility {
   credits: number
+  /** The account has had a paid subscription, in any status, past or present. Starter is for trying Dalliance first. */
+  paidBefore: boolean
   emailVerified: boolean
   /** The address normalized, or null when it isn't one. */
   emailKey: string | null
@@ -112,8 +119,9 @@ export interface Eligibility {
 }
 
 /** The checks, in order. The email ones come first, so `billing:status` can run them without an IP. */
-export function emailIneligible(e: Pick<Eligibility, 'credits' | 'emailVerified' | 'emailKey' | 'domain' | 'emailUsed'>): Ineligible | null {
+export function emailIneligible(e: Pick<Eligibility, 'credits' | 'paidBefore' | 'emailVerified' | 'emailKey' | 'domain' | 'emailUsed'>): Ineligible | null {
   if (e.credits <= 0) return 'off'
+  if (e.paidBefore) return 'paid_before'
   if (!e.emailVerified) return 'unverified'
   if (!e.emailKey) return 'invalid_email'
   if (isDisposable(e.domain)) return 'disposable'
@@ -152,12 +160,21 @@ async function emailUsed(ctx: QueryCtx, emailKey: string | null) {
   return row != null
 }
 
-/** Whether an account without a grant could get one, as far as its email goes. For `billing:status`, which has no IP. */
-export async function starterAvailable(ctx: QueryCtx, user: { email: string; emailVerified: boolean }) {
+/** Whether the account has ever had a paid subscription, in any status. The Polar component keeps every one. */
+export async function paidBefore(ctx: QueryCtx, userId: string) {
+  return (await polar.listAllUserSubscriptions(ctx, { userId })).length > 0
+}
+
+/**
+ * Whether an account without a grant could get one, as far as its history and email go. For `billing:status`,
+ * which has no IP.
+ */
+export async function starterAvailable(ctx: QueryCtx, user: { _id: string; email: string; emailVerified: boolean }) {
   const emailKey = normalizeEmail(user.email)
   return (
     emailIneligible({
       credits: starterCredits(),
+      paidBefore: await paidBefore(ctx, user._id),
       emailVerified: user.emailVerified,
       emailKey,
       domain: domainOf(user.email),
@@ -167,7 +184,8 @@ export async function starterAvailable(ctx: QueryCtx, user: { email: string; ema
 }
 
 /**
- * Issues the user's Starter grant, at most once per user and once per normalized email, ever. Runs in one
+ * Issues the user's Starter grant, at most once per user and once per normalized email, ever, and never to an
+ * account that has had a paid subscription. A grant already issued stays usable whatever happens to the plan. Runs in one
  * transaction, so two calls at once can't both issue one. The IP arrives hashed. Server only: the model proxy's
  * authorize endpoint calls it, with the user from the Convex JWT.
  */
@@ -188,6 +206,7 @@ export const claimStarter = internalMutation({
     const credits = starterCredits()
     const reason = ineligible({
       credits,
+      paidBefore: await paidBefore(ctx, userId),
       emailVerified,
       emailKey,
       domain: domainOf(email),

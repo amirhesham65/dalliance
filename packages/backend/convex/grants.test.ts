@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IP_WINDOW_MS, claimStarter, hashIp, ipKey, isDisposable, normalizeEmail } from './grants'
+import { IP_WINDOW_MS, claimStarter, hashIp, ipKey, isDisposable, normalizeEmail, starterAvailable } from './grants'
+
+// Every subscription the Polar component holds, per user, any status
+const polar = vi.hoisted(() => ({ subs: {} as Record<string, { status: string }[]> }))
+vi.mock('./billing', () => ({ polar: { listAllUserSubscriptions: async (_ctx: unknown, { userId }: { userId: string }) => polar.subs[userId] ?? [] } }))
 
 type Row = Record<string, unknown> & { _id: string }
 
@@ -40,6 +44,7 @@ const claim = (ctx: unknown, args: Claim) =>
 const ada: Claim = { userId: 'ada', email: 'ada@example.com', emailVerified: true, ipHash: 'ip-a' }
 
 beforeEach(() => {
+  polar.subs = {}
   vi.useFakeTimers({ now: Date.parse('2026-11-29T12:00:00Z') })
 })
 
@@ -172,9 +177,43 @@ describe('claiming Starter credits', () => {
     expect(await claim({ db }, user(4))).toEqual({ granted: true })
   })
 
+  it('refuses an account that has ever had a paid subscription, in any status', async () => {
+    for (const status of ['active', 'canceled', 'past_due', 'incomplete_expired']) {
+      polar.subs = { ada: [{ status }] }
+      const { db, tables } = fakeDb()
+      expect(await claim({ db }, ada)).toEqual({ granted: false, reason: 'paid_before' })
+      expect(tables.grants).toHaveLength(0)
+    }
+  })
+
+  it('keeps a grant issued before the account paid', async () => {
+    const { db, tables } = fakeDb()
+    expect(await claim({ db }, ada)).toEqual({ granted: true })
+    polar.subs = { ada: [{ status: 'canceled' }] }
+    expect(await claim({ db }, ada)).toEqual({ granted: true })
+    expect(tables.grants).toHaveLength(1)
+  })
+
   it('takes nothing about the user from anywhere but its arguments, which only the server passes', () => {
     const args = JSON.parse((claimStarter as unknown as { exportArgs: () => string }).exportArgs())
     expect(Object.keys(args.value).sort()).toEqual(['email', 'emailVerified', 'ipHash', 'userId'])
     expect((claimStarter as unknown as { isInternal: boolean }).isInternal).toBe(true)
+  })
+})
+
+describe('whether Starter is available, for billing:status', () => {
+  const user = { _id: 'ada', email: 'ada@example.com', emailVerified: true }
+
+  it('is for an account that has never paid, on an address nobody used', async () => {
+    const { db } = fakeDb()
+    expect(await starterAvailable({ db } as never, user)).toBe(true)
+  })
+
+  it('is not once the account has had a paid plan, or the address was used', async () => {
+    polar.subs = { ada: [{ status: 'canceled' }] }
+    expect(await starterAvailable({ db: fakeDb().db } as never, user)).toBe(false)
+    polar.subs = {}
+    const used = fakeDb([{ _id: 'g1', userId: 'bob', kind: 'starter', emailKey: 'ada@example.com', ipHash: 'x', credits: 100, createdAt: 0 }])
+    expect(await starterAvailable({ db: used.db } as never, user)).toBe(false)
   })
 })

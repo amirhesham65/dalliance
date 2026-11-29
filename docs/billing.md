@@ -85,17 +85,18 @@ An account without an active or trialing subscription runs on Starter: free cred
 **Who gets one.** Checked in this order, in `ineligible()`:
 
 1. `STARTER_CREDITS` isn't 0.
-2. The email is verified. Signing in by link verifies every address.
-3. The address is valid, and its domain, or any domain it sits under, isn't on the disposable list. `disposableDomains.ts` vendors the [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) list, CC0, as a static file. It's never fetched at run time; the file says how to update it.
-4. No other account holds a Starter grant for the same normalized address: lowercased, without a `+tag`, and for Gmail without dots, with googlemail.com read as gmail.com. One grant per user and per address, ever, so deleting the account and signing up again gets nothing.
-5. The caller's IP is known. Without it there's no grant, and the call gets a 503 that says to try again or upgrade. Nothing is recorded, so the next call that carries an IP can claim.
-6. That IP has collected fewer than `STARTER_GRANTS_PER_IP` grants, 3 unless set, in the last 30 days. IPv4 counts by address, IPv6 by its /64. Only `HMAC-SHA-256(STARTER_IP_SECRET, address)` is stored, never the address, so the column can't be turned back into addresses by trying them all.
+2. The account has never had a paid subscription, in any status, past or present, as the Polar component keeps them (`listAllUserSubscriptions`). Starter is for trying Dalliance before paying. A grant issued before the account paid stays usable.
+3. The email is verified. Signing in by link verifies every address.
+4. The address is valid, and its domain, or any domain it sits under, isn't on the disposable list. `disposableDomains.ts` vendors the [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) list, CC0, as a static file. It's never fetched at run time; the file says how to update it.
+5. No other account holds a Starter grant for the same normalized address: lowercased, without a `+tag`, and for Gmail without dots, with googlemail.com read as gmail.com. One grant per user and per address, ever, so deleting the account and signing up again gets nothing.
+6. The caller's IP is known. Without it there's no grant, and the call gets a 503 that says to try again or upgrade. Nothing is recorded, so the next call that carries an IP can claim.
+7. That IP has collected fewer than `STARTER_GRANTS_PER_IP` grants, 3 unless set, in the last 30 days. IPv4 counts by address, IPv6 by its /64. Only `HMAC-SHA-256(STARTER_IP_SECRET, address)` is stored, never the address. Without the secret the hashes can't be matched to addresses; with it, IPv4's small address space could be searched, so the secret is what protects them.
 
-An account that doesn't qualify gets a 402: "This account can't get free credits. Upgrade to Pro in Settings > Plan to run prompts." It doesn't say which rule, so the rules aren't a guide to getting around them. `billing:status` runs the email checks, which need no IP, so the app can say `available` before the first call, and `unavailable` when one already fails.
+An account that doesn't qualify gets a 402: "This account can't get free credits. Upgrade to Pro in Settings > Plan to run prompts." It doesn't say which rule, so the rules aren't a guide to getting around them. `billing:status` runs the history and email checks, which need no IP, so the app can say `available` before the first call, and `unavailable` when one already fails.
 
 **Spending it.** Starter calls count toward the `spend` row with period `starter`, apart from any paid period. Subscribing starts Pro fresh, and Starter's balance waits untouched. A Pro plan that ends, `canceled`, `past_due` or anything not active or trialing, falls back to what Starter has left, usually nothing. With none left, the refusal is the plan's own: "The last payment for your plan failed…" or "Your plan has ended…". Out of Starter credits without a plan is a 402: "You've used your 100 free credits. Upgrade to Pro in Settings > Plan to keep running prompts."
 
-A Pro account never claims a grant while it's paying, so one that cancels without having used Starter claims one on its next call, if it qualifies.
+A Pro account never claims a grant while it's paying, and once it has had a subscription it can't claim one at all, so cancelling Pro doesn't unlock fresh free credits.
 
 ## Models on each plan
 
