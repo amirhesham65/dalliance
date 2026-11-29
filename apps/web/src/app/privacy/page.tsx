@@ -41,6 +41,10 @@ const sections: { id: string; label: string; rows: { k: string; v: string }[] }[
       { k: 'Who you are.', v: 'Your email address. You sign in with a link sent to it.' },
       { k: 'Your plan.', v: 'Polar handles checkout, payment, invoices and sales tax as the merchant of record. Dalliance keeps your subscription and never sees your card.' },
       { k: 'Usage.', v: 'For each model call: when it ran, the model, and the credits it used. Never the prompt or the answer.' },
+      {
+        k: 'Free credits.',
+        v: "When your account first runs a model, Dalliance records that it got its free credits: when, your email address in a standard form (lowercase, without a +tag, and for Gmail without dots), and a keyed hash of your IP address, so each address and network gets them only so often. The IP address itself isn't kept, and the hash can't be turned back into it.",
+      },
     ],
   },
   {
