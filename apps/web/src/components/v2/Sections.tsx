@@ -365,98 +365,77 @@ function MiniChartWide() {
 
 /* ------------------------------------------------------------------ Privacy */
 
-const onMac = ['Your data files', 'Your notebooks', 'Python and every calculation', 'Results and charts']
-const sent = ['Your question', 'Column names and table sizes', 'Up to 15 rows of a table it prints', 'Charts it draws, so it can check them', 'Files it opens in your project folder']
-
-/** Exactly what goes where, so nobody has to take "private" on trust */
+/** One picture of what crosses from the Mac to the model. The full list lives in the FAQ and on /privacy */
 export function Privacy() {
   return (
     <section id="privacy" aria-labelledby="privacy-h" className={`${band} scroll-mt-16`}>
       <div className={wrap}>
         <div className="text-center">
           <h2 id="privacy-h" className={h1}>
-            What leaves your Mac.
+            Your files stay on your Mac.
           </h2>
-          <p className={lede}>
-            {zdr ? "Less than you'd think, and the model keeps none of it." : "Less than you'd think. Here is exactly what goes where."}
-          </p>
+          <p className={lede}>Only your question and what the assistant reads go to the model.</p>
         </div>
 
-        <div className="mt-14 grid items-stretch gap-4 sm:mt-20 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
-          <Column title="Stays on your Mac" foot="Never uploaded.">
-            {onMac.map((x) => (
-              <Item key={x}>{x}</Item>
-            ))}
-          </Column>
-          <Arrow />
-          <Column title="Sent with each prompt" foot="Only while it works on a cell you asked for.">
-            {sent.map((x) => (
-              <Item key={x}>{x}</Item>
-            ))}
-          </Column>
-          <Arrow />
-          <Column title="At the model" foot={zdr ? 'No training on your data.' : 'Through Dalliance Cloud.'}>
-            {zdr ? (
-              <p className="text-[16px] leading-[1.55] text-(--v-ink)">
-                Every call runs with <strong className="font-semibold">zero data retention</strong>. The provider answers and keeps nothing.
+        <div className="mt-14 rounded-[30px] bg-(--v-tile) px-5 py-12 sm:mt-20 sm:px-12 sm:py-20">
+          <div className="mx-auto flex max-w-[960px] flex-col items-center lg:flex-row">
+            <div className={`${card} w-full max-w-[320px] p-5 text-[13px]`}>
+              <p className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">
+                On your Mac
+                <span className="flex items-center gap-1.5 tracking-normal normal-case">
+                  <span className="size-1.5 rounded-full bg-(--a-go)" />
+                  Local
+                </span>
               </p>
-            ) : (
-              <p className="text-[16px] leading-[1.55] text-(--v-ink)">The model&apos;s provider, such as Anthropic, Google or OpenAI, answers under its API terms.</p>
-            )}
-          </Column>
+              <ul className="mt-4 space-y-2">
+                <li className="flex items-center gap-2.5 rounded-lg bg-(--a-raised) px-3 py-2">
+                  <FileGlyph tone="text-(--a-go)" />
+                  patients.csv
+                </li>
+                <li className="flex items-center gap-2.5 rounded-lg bg-(--a-raised) px-3 py-2">
+                  <FileGlyph tone="text-(--a-code-f)" />
+                  Survival analysis.ipynb
+                </li>
+                <li className="flex items-center gap-2.5 rounded-lg bg-(--a-raised) px-3 py-2">
+                  <span className="grid size-4 place-items-center font-mono text-[10px] text-(--a-code-n)">py</span>
+                  Python and every calculation
+                </li>
+              </ul>
+            </div>
+
+            {/* The one thing that crosses: a dashed line with its label riding on it */}
+            <div className="relative flex h-24 w-full items-center justify-center lg:h-auto lg:flex-1 lg:self-stretch">
+              <span className="absolute inset-y-0 left-1/2 border-l border-dashed border-(--v-faint) lg:inset-x-0 lg:inset-y-auto lg:top-1/2 lg:left-0 lg:border-t lg:border-l-0" aria-hidden />
+              <svg viewBox="0 0 10 10" className="absolute bottom-0 left-1/2 size-2.5 -translate-x-1/2 rotate-90 text-(--v-faint) lg:top-1/2 lg:right-0 lg:bottom-auto lg:left-auto lg:translate-x-0 lg:-translate-y-1/2 lg:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+                <path d="M3 1.5L7 5L3 8.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="relative rounded-full bg-(--v-card) px-4 py-2 text-[13px] font-medium whitespace-nowrap text-(--v-ink) shadow-(--v-card-shadow)">
+                Your question + what it reads
+              </span>
+            </div>
+
+            <div className={`${card} w-full max-w-[240px] p-5 text-[13px]`}>
+              <p className="text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">The model</p>
+              <p className="mt-3 text-[15px] font-medium">Claude, Gemini or GPT</p>
+              <p className="mt-3 flex items-center gap-2 text-[12.5px] text-(--a-muted)">
+                <span className={`size-1.5 rounded-full ${zdr ? 'bg-(--a-go)' : 'bg-(--a-border)'}`} />
+                {zdr ? 'Keeps nothing' : "Under the provider's API terms"}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-[15px] bg-(--v-tile) p-8">
-            <h3 className="text-[18px] font-semibold text-(--v-ink)">What Dalliance keeps</h3>
-            <p className="mt-2 text-[16px] leading-[1.6] text-(--v-muted)">
-              Your email, your plan, and for each AI call the model and what it cost. Never your prompt or the answer. The app sends no analytics or crash reports.
-            </p>
-          </div>
-          <div className="rounded-[15px] bg-(--v-tile) p-8">
-            <h3 className="text-[18px] font-semibold text-(--v-ink)">Working with patient data?</h3>
-            <p className="mt-2 text-[16px] leading-[1.6] text-(--v-muted)">
-              Use de-identified data. Dalliance has no HIPAA business associate agreement today, so keep identifiable health information out of the tables and files the assistant reads.
-            </p>
-          </div>
-        </div>
-        <p className="mx-auto mt-8 max-w-[80ch] text-center text-[13px] leading-[1.6] text-(--v-muted)">
-          Services involved: Vercel hosts Dalliance Cloud and its AI gateway, the model&apos;s provider answers the prompt, Convex keeps accounts and usage, Polar takes payments, and Resend sends sign-in emails.{' '}
-          <Link href="/privacy" className="underline underline-offset-2 hover:text-(--v-ink)">
-            Privacy policy
-          </Link>
-        </p>
+        <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2 text-center text-[14px] text-(--v-muted)">
+          <li>Dalliance never stores your prompts or answers.</li>
+          <li>Patient data? Use de-identified data.</li>
+          <li>
+            <Link href="/privacy" className="text-(--v-ink) underline underline-offset-4 hover:no-underline">
+              How your data is handled
+            </Link>
+          </li>
+        </ul>
       </div>
     </section>
-  )
-}
-
-function Column({ title, foot, children }: { title: string; foot: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col rounded-[15px] bg-(--v-tile) p-8">
-      <h3 className="text-[13px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">{title}</h3>
-      <ul className="mt-5 flex-1 space-y-3">{children}</ul>
-      <p className="mt-6 text-[14px] text-(--v-muted)">{foot}</p>
-    </div>
-  )
-}
-
-function Item({ children }: { children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-3 text-[16px] leading-[1.45] text-(--v-ink)">
-      <span className="mt-[9px] size-1.5 shrink-0 rounded-full bg-(--v-ink)" />
-      {children}
-    </li>
-  )
-}
-
-function Arrow() {
-  return (
-    <div className="grid place-items-center py-1 text-(--v-faint) lg:py-0" aria-hidden>
-      <svg viewBox="0 0 24 24" className="size-6 rotate-90 lg:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.6">
-        <path d="M4 12h15M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </div>
   )
 }
 
