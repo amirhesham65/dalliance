@@ -6,7 +6,9 @@ import { formatDate, type Post } from '@/lib/blog'
 import { faqs } from '@/lib/faqs'
 import { site } from '@/lib/site'
 import { ClaudeLogo, GeminiLogo, MoreMakers, MoreMakersChip, OpenAILogo } from '../site/ModelLogos'
-import { BigMark, Download, band, eyebrow, h1, h2, serif, wrap } from '../site/ui'
+import { BigMark, Platforms } from '../site/ui'
+import { Download } from '../site/Download'
+import { band, eyebrow, h1, h2, serif, wrap } from '../site/styles'
 
 const card = 'demo rounded-xl bg-(--a-bg) text-(--a-fg) shadow-(--a-shadow) font-sans'
 const lede = 'mx-auto mt-4 max-w-[52ch] text-[17px] leading-[1.5] text-pretty text-(--s-muted)'
@@ -46,7 +48,7 @@ const icons = {
 }
 
 const trust: { icon: keyof typeof icons; title: string; body: string }[] = [
-  { icon: 'mac', title: 'Stays on your Mac', body: 'Your files and calculations stay local. Only what the assistant reads is sent.' },
+  { icon: 'mac', title: 'Stays on your computer', body: 'Your files and calculations stay local. Only what the assistant reads is sent.' },
   { icon: 'rerun', title: 'Same numbers every rerun', body: "Saved code reruns with no AI involved, so results don't drift." },
   zdr
     ? { icon: 'shield', title: 'Zero data retention', body: "The model's provider keeps nothing from your prompts." }
@@ -322,7 +324,7 @@ export function Reproducible() {
               <p className="mt-1 flex justify-between"><span>patients.csv</span><span className="text-(--a-muted)">48 KB · 9f86d0…</span></p>
               <p className="mt-3 flex items-center gap-2 font-sans text-[12px] text-(--a-go)">
                 <span className="size-1.5 rounded-full bg-(--a-go)" />
-                Matches this Mac
+                Matches this computer
               </p>
             </div>
           </Tile>
@@ -441,14 +443,14 @@ function MiniChartWide() {
 
 /* ------------------------------------------------------------------ Privacy */
 
-/** One picture of what crosses from the Mac to the model. The full list lives in the FAQ and on /privacy */
+/** One picture of what crosses from the computer to the model. The full list lives in the FAQ and on /privacy */
 export function Privacy() {
   return (
     <section id="privacy" aria-labelledby="privacy-h" className={`${band} scroll-mt-16`}>
       <div className={wrap}>
         <div className="text-center">
           <h2 id="privacy-h" className={h1}>
-            Your files stay on your Mac.
+            Your files stay on your computer.
           </h2>
           <p className={lede}>
             {zdr
@@ -461,7 +463,7 @@ export function Privacy() {
           <div className="mx-auto flex max-w-[960px] flex-col items-center lg:flex-row">
             <div className={`${card} w-full max-w-[320px] p-5 text-[13px]`}>
               <p className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">
-                On your Mac
+                On your computer
                 <span className="flex items-center gap-1.5 tracking-normal normal-case">
                   <span className="size-1.5 rounded-full bg-(--a-go)" />
                   Local
@@ -651,7 +653,7 @@ const versus: [string, string, string][] = [
   ['What you get', 'Code changes to read and approve', 'The answer, its chart and its table, with the code underneath'],
   ['Is it right?', 'Yours to check in the code', 'It tests every cell, checks its own charts and flags each assumption'],
   ['A year from now', 'Depends on your scripts and setup', 'One click reruns everything and tells you what changed'],
-  ['Getting started', 'Install a command-line tool, set up Git and Python', 'Download the Mac app. It installs the science libraries for you.'],
+  ['Getting started', 'Install a command-line tool, set up Git and Python yourself', 'Download the app for Mac or Windows. It sets up Python and the science libraries for you.'],
 ]
 
 /** Dalliance next to the coding agents researchers may have heard of, as a plain table */
@@ -889,7 +891,7 @@ export function Closing() {
           <div className="mt-8">
             <Download from="end" large />
           </div>
-          <p className="mt-4 text-[13px] text-(--s-muted)">For Mac, with Python 3.9 or newer.</p>
+          <Platforms from="end" className="mt-4" />
         </div>
       </div>
     </section>

@@ -23,7 +23,7 @@ export const faqs: [string, string][] = [
   ],
   [
     'Where does my data go?',
-    `Your data files, notebooks and Python stay on your Mac. With each prompt the assistant sends your question and what it reads: column names, up to 15 rows of any table it prints, the charts it draws and any file it opens. These go through Dalliance Cloud to the model's provider${zdr ? ' with zero data retention, so the provider keeps nothing' : ''}. Dalliance records the model and the cost of each call, never the prompt or the answer.`,
+    `Your data files, notebooks and Python stay on your computer. With each prompt the assistant sends your question and what it reads: column names, up to 15 rows of any table it prints, the charts it draws and any file it opens. These go through Dalliance Cloud to the model's provider${zdr ? ' with zero data retention, so the provider keeps nothing' : ''}. Dalliance records the model and the cost of each call, never the prompt or the answer.`,
   ],
   [
     'Can I use it with patient data?',
@@ -31,7 +31,7 @@ export const faqs: [string, string][] = [
   ],
   [
     'What do I need to run it?',
-    "A Mac with Python 3.9 or newer, and a Dalliance account. On first launch Dalliance finds your Python and installs pandas, NumPy, SciPy, statsmodels, matplotlib and seaborn into a private environment, so it doesn't touch anything else on your Mac.",
+    "A Mac or a Windows PC (x64 or Arm), and a Dalliance account. You don't need to install Python: on first launch Dalliance downloads its own, with pandas, NumPy, SciPy, statsmodels, matplotlib and seaborn, into a private folder, so it doesn't touch anything else on your computer. You can point it at your own Python instead.",
   ],
   [
     'What does it cost?',

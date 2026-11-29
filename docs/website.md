@@ -31,14 +31,16 @@ public/
 src/content/blog/        the posts, one .mdx file each, with a folder per post for its images
 src/mdx-components.tsx   how Markdown renders in a post
 src/components/
-  site/ui.tsx            what every page shares: Nav, Footer, Shell, PageHeader, Download, BigMark, and the type and layout class strings
+  site/ui.tsx            what every page shares: Nav, Footer, Shell, PageHeader, Platforms, BigMark
+  site/styles.ts         the type and layout class strings
+  site/Download.tsx      the download button, which names the visitor's system
   site/ModelLogos.tsx    the Claude, Gemini, OpenAI and other makers' marks
   home/Sections.tsx      the home page's sections, from the trust strip to the closing call
   home/Showcase.tsx      How it works: the feature carousel
   demo/                  the live demo in the hero: Demo.tsx, its charts, its Python highlighting, and data.json
   CodeBlock.tsx, Figure.tsx, CoverImage.tsx   a post's code blocks, screenshots and cover
 src/lib/
-  site.ts                copy, the site URL, dates, the support address, the canvas colours and the download URL. Change copy here first
+  site.ts                copy, the site URL, dates, the support address, the canvas colours and the installers' URLs. Change copy here first
   faqs.ts                the home page's questions, for its FAQ and its FAQPage structured data
   blog.ts                lists and loads posts, and checks their frontmatter
   card.tsx               the 1200 by 630 social card, also drawn for the blog, each post and the privacy page
@@ -59,9 +61,11 @@ scripts/demo-data.py     computes demo/data.json
 
 `NEXT_PUBLIC_SITE_URL` is read at build time. `turbo.json` lists it in the build task's `env`, so changing it busts the cache. The Redis pair is only read when `/download` runs, so it stays out of `turbo.json`. `site.ts` and the route read them with `||` rather than `??`, because Vercel lets a variable be set but empty.
 
-Every download button links to `/download`, with `?from=` naming the button: `bar` in the top bar, `hero`, `pricing` and `end` on the home page, `footer` in the footer, `blog` at the end of each post, and `demo` for the link the live demo shows when a visitor types a prompt it can't run. Two come from outside the site: `update` from the app's update banner, and `install` from the installer script.
+Every download button links to `/download`, with `?from=` naming the button, and `?os=` the system it offers: `bar` in the top bar, `hero`, `pricing` and `end` on the home page, `footer` in the footer, `blog` at the end of each post, and `demo` for the link the live demo shows when a visitor types a prompt it can't run. Two come from outside the site: `update` from the app's update banner, and `install` from the installer script.
 
-`download/route.ts` answers with a temporary redirect to `downloadUrl` in `site.ts`, `Dalliance.dmg` on the latest release of the public `amirhesham65/dalliance-releases`, so the URL always serves the newest version. See [releasing.md](releasing.md). The redirect is temporary, not permanent, so moving the installer only means changing `downloadUrl`. `robots.ts` disallows `/download`. The site doesn't show the Terminal install command; see [releasing.md](releasing.md#the-terminal-installer) for what that means until releases are notarized. The config also sets `nosniff`, `DENY` framing, a strict referrer policy and a permissions policy on every route.
+`download/route.ts` picks an installer, `mac`, `windows-x64` or `windows-arm64`: from `?os=` (`mac` or `windows`) and `?arch=` (`x64` or `arm64`) when a link names them, otherwise from the visitor's system in the user agent. Windows defaults to x64, which also runs on Arm PCs, since browsers don't say which processor a PC has unless asked. It answers with a temporary redirect to that installer in `downloads` in `site.ts`, on the latest release of the public `amirhesham65/dalliance-releases`, so the URL always serves the newest version. See [releasing.md](releasing.md). The redirect is temporary, not permanent, so moving an installer only means changing `downloads`. The app's update banner links `/download?from=update`, so on Windows it gets the Windows installer by the user agent.
+
+`Download` in `components/site/Download.tsx` is the button. The server renders "Download for Mac" with the Apple logo; as the page hydrates, a Windows visitor's button turns into "Download for Windows" with the Windows logo, through `useSyncExternalStore`, so there's no hydration mismatch. Under the hero's and the closing call's buttons, `Platforms` in `components/site/ui.tsx` links each installer by name (Mac, Windows x64, Windows Arm), for anyone on another system or an Arm PC. The footer links Mac and Windows too. `robots.ts` disallows `/download`. The site doesn't show the Terminal install command; see [releasing.md](releasing.md#the-terminal-installer) for what that means until releases are notarized. The config also sets `nosniff`, `DENY` framing, a strict referrer policy and a permissions policy on every route.
 
 ## Analytics
 
@@ -71,7 +75,7 @@ Every download button links to `/download`, with `?from=` naming the button: `ba
 
 This is a stopgap until downloads are counted somewhere better. `download/route.ts` pushes one JSON entry per download onto the `downloads` list in an Upstash Redis store, added from the Vercel Marketplace. It writes in `after()`, once the redirect has gone out, so a slow or failed write never delays the download. Bots are skipped, and so is everything when the Redis variables are unset, which covers `next dev`.
 
-Each entry holds `t` (ISO time), `from`, `country`, `region`, `city`, `referrer`, `browser`, `os` and `device`. `referrer` is the page path when the click came from the site, otherwise only the other site's host. No IP is stored.
+Each entry holds `t` (ISO time), `installer`, `from`, `country`, `region`, `city`, `referrer`, `browser`, `os` and `device`. `referrer` is the page path when the click came from the site, otherwise only the other site's host. No IP is stored.
 
 The list keeps the newest 10,000 entries, `KEEP` in the route. `LPUSH` and `LTRIM` go in one `MULTI`/`EXEC` transaction, Upstash's `/multi-exec`, so the list never grows past the cap, even between the two commands. The privacy page states the cap, so change both together.
 
@@ -91,9 +95,9 @@ The log only sees clicks that go through the site. Anyone with the releases repo
 
 ## Design
 
-Every page shares one look: a flat grey canvas, Manrope for text, Geist Serif for headings and the wordmark, big headings, black pill buttons, rounded grey tiles and hairline rows. Its tokens (`--s-canvas`, `--s-tile`, `--s-card`, `--s-ink`, `--s-muted`, `--s-line`, the button colours and the shadows) are on `:root` in `globals.css`, with a dark set under `prefers-color-scheme`, and the base layer there sets the body's canvas, colour and font. Classes read them as `bg-(--s-tile)` and the like, so a page flips with the system theme without `dark:` on every class.
+The site speaks to Mac and Windows alike, so its copy says "your computer", never "your Mac". Every page shares one look: a flat grey canvas, Manrope for text, Geist Serif for headings and the wordmark, big headings, black pill buttons, rounded grey tiles and hairline rows. Its tokens (`--s-canvas`, `--s-tile`, `--s-card`, `--s-ink`, `--s-muted`, `--s-line`, the button colours and the shadows) are on `:root` in `globals.css`, with a dark set under `prefers-color-scheme`, and the base layer there sets the body's canvas, colour and font. Classes read them as `bg-(--s-tile)` and the like, so a page flips with the system theme without `dark:` on every class.
 
-`components/site/ui.tsx` holds what every page shares: `Nav` (sticky, with links into the home page's sections written as `/#how` and so on, so they work from any page), `Footer`, `Shell` (nav, `<main id="main">` for the skip link, footer), `PageHeader` for an inner page's opening, `Download`, `BigMark`, and the class strings `serif`, `h1`, `h2`, `wrap`, `band`, `eyebrow` and `pill`. The home page lays out its own hero; the blog, a post, the privacy page and the 404 use `Shell`.
+`components/site/styles.ts` holds the class strings `serif`, `h1`, `h2`, `wrap`, `band`, `eyebrow` and `pill`. `components/site/ui.tsx` holds what every page shares: `Nav` (sticky, with links into the home page's sections written as `/#how` and so on, so they work from any page), `Footer`, `Shell` (nav, `<main id="main">` for the skip link, footer), `PageHeader` for an inner page's opening, `Platforms` and `BigMark`. The home page lays out its own hero; the blog, a post, the privacy page and the 404 use `Shell`.
 
 `layout.tsx` loads five fonts with `next/font`. Manrope and Geist Serif are the site's. Geist Serif comes from the `geist` package, imported from `geist/font/serif/variable` so only the one file preloads; it has a single weight, so text set in it stays at 400 rather than a synthesised bold. Inter, Source Serif and JetBrains Mono are the app's, for the mockups and code; JetBrains Mono doesn't preload, since no code shows in the first screen.
 

@@ -51,7 +51,9 @@ class RawKernel {
   }
 
   interrupt() {
-    this.child.kill('SIGINT')
+    // Windows can't deliver SIGINT to the kernel, so there Stop is an interrupt request, as PythonKernel sends it
+    if (process.platform === 'win32') this.child.stdin?.write('{"op":"interrupt"}\n')
+    else this.child.kill('SIGINT')
   }
 
   stop() {

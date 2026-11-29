@@ -20,9 +20,17 @@ export const MAX_READ_CHARS = 20_000
  */
 export function isBroadFolder(dir: string): boolean {
   const home = homedir()
-  const broad = [home, '/', ...['Documents', 'Desktop', 'Downloads', 'Library', 'Library/Mobile Documents/com~apple~CloudDocs'].map((d) => path.join(home, d))]
+  const folders = ['Documents', 'Desktop', 'Downloads', 'Library', 'Library/Mobile Documents/com~apple~CloudDocs', 'OneDrive', 'OneDrive/Documents', 'OneDrive/Desktop']
+  const broad = [home, '/', ...folders.map((d) => path.join(home, d))]
   const resolved = path.resolve(dir)
-  return broad.some((b) => path.resolve(b) === resolved) || path.relative(home, resolved).startsWith('..') && resolved.split(path.sep).length <= 2
+  // Windows paths ignore case, so C:\Users\Ann\ONEDRIVE is OneDrive
+  const same = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
+  // Outside the home folder: a relative path up and out of it, or on Windows an absolute one, for another drive
+  const relative = path.relative(home, resolved)
+  const outside = relative.startsWith('..') || path.isAbsolute(relative)
+  // Folders below the root, which is / or a drive (D:\) or a share (\\server\share), so a mapped drive and its share agree
+  const depth = path.relative(path.parse(resolved).root, resolved).split(path.sep).filter(Boolean).length
+  return broad.some((b) => same(path.resolve(b), resolved)) || (outside && depth <= 1)
 }
 
 export const BROAD_FOLDER_MESSAGE =

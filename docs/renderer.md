@@ -237,7 +237,7 @@ Settings is a screen of its own, not a dialog. `actions.openSettings(section?)` 
 
 | Section | Component | Holds |
 | --- | --- | --- |
-| Models | `ModelSettings` | `CloudStatus` for the account (sign in, choose a plan, or the credits left), with the zero data retention line from `CLOUD_RETENTION` in `lib/cloud.ts`, see [cloud.md](cloud.md#zero-data-retention). Then the model id, effort and Show costs |
+| Models | `ModelSettings` | `CloudStatus` for the account (sign in, choose a plan, or the credits left), with the privacy line from `CLOUD_RETENTION` in `lib/cloud.ts`, see [cloud.md](cloud.md#zero-data-retention). Then the model id, effort and Show costs |
 | Agent | `AgentSettings` | Approvals (package installs, shell and network code), cell names, suggested next prompts |
 | Python | `PythonSettings` | The managed environment and a Python path |
 | Account | `AccountSettings` | The Dalliance account, the plan and its credits. See [cloud.md](cloud.md) |

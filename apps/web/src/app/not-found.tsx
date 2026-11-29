@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { PageHeader, Shell, pill, wrap } from '@/components/site/ui'
+import { PageHeader, Shell } from '@/components/site/ui'
+import { pill, wrap } from '@/components/site/styles'
 
 export const metadata: Metadata = { title: 'Page not found', robots: { index: false } }
 

@@ -2,8 +2,11 @@ import { useState } from 'react'
 import type { AccountView, BillingView } from '@dalliance/shared/ipc'
 import { useNotebook } from '@/store/notebook-store'
 
-/** Every model call runs through Dalliance Cloud's proxy, which enforces zero data retention. See docs/cloud.md. */
-export const CLOUD_RETENTION = 'Every model call runs with zero data retention.'
+/**
+ * The privacy line under the account. It doesn't promise zero data retention while production runs without it
+ * (ZERO_DATA_RETENTION=off on the cloud site). Say so again once it's on. See docs/cloud.md#zero-data-retention
+ */
+export const CLOUD_RETENTION = 'Your notebooks and files stay on this computer. The model sees only what the agent sends it.'
 
 /**
  * Whether prompts can run as far as the account goes: signed in. An account not answered yet counts, so nothing

@@ -9,7 +9,7 @@
 A notebook where you write each cell in plain language.<br>
 Dalliance writes the Python, runs it on a live kernel and keeps the code that works.
 
-[Download for Mac](https://dalliance.io/download) · [Website](https://dalliance.io) · [Docs](docs/README.md)
+[Download for Mac or Windows](https://dalliance.io/download) · [Website](https://dalliance.io) · [Docs](docs/README.md)
 
 <br>
 

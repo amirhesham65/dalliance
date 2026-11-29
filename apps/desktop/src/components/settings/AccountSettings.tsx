@@ -1,6 +1,6 @@
 import { ArrowUpRight, Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { useAccountAction } from '@/lib/cloud'
+import { CLOUD_RETENTION, useAccountAction } from '@/lib/cloud'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { credits, standing, usedShare } from '@/lib/billing'
@@ -40,7 +40,7 @@ export function AccountSettings({ api }: { api: DallianceApi }) {
   return (
     <>
       <SectionHeading title="Account">
-        Your Dalliance account runs models on your plan. Notebooks and data stay on this computer, and every model call runs with zero data retention.
+        Your Dalliance account runs models on your plan. {CLOUD_RETENTION}
       </SectionHeading>
       <Group label="Account">
         <Row label="Dalliance account" description={status}>

@@ -1,25 +1,9 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { MARK_SQUARES } from '@dalliance/brand/mark'
-import { focusRing } from '@dalliance/brand/ui'
 import { site } from '@/lib/site'
-
-/** The black pill every call to action uses */
-export const pill = `inline-flex items-center justify-center rounded-full bg-(--s-btn) font-semibold whitespace-nowrap text-(--s-btn-fg) transition-[background-color,transform] duration-150 ease-out hover:bg-(--s-btn-hover) active:scale-[0.98] motion-reduce:transition-none ${focusRing}`
-
-/** Geist Serif, for every heading, the statement and the wordmarks. It has one weight, so never bold */
-export const serif = 'font-(family-name:--font-geist-serif) font-normal'
-
-/** Section headings: the big one opens a band, the smaller one sits over a row of cards */
-export const h1 = `${serif} text-[34px] leading-[1.1] tracking-[-0.03em] text-balance text-(--s-ink) sm:text-[58px] sm:leading-[1.15]`
-export const h2 = `${serif} text-[34px] leading-[1.15] tracking-[-0.025em] text-balance text-(--s-ink) sm:text-[44px]`
-
-/** Every band shares one width and one vertical rhythm */
-export const wrap = 'mx-auto w-full max-w-[1280px] px-4 sm:px-10'
-export const band = 'py-20 sm:py-36'
-
-/** The small uppercase label over a heading */
-export const eyebrow = 'text-[13px] font-semibold tracking-[0.06em] text-(--s-muted) uppercase'
+import { Download } from './Download'
+import { eyebrow, serif, wrap } from './styles'
 
 /** The mark at any size: sixteen squares on a 6 by 7 grid. `assemble` builds it square by square on load, in a
  * diagonal sweep from the top left, as .site-assemble in globals.css draws it. With reduced motion it's simply there. */
@@ -41,22 +25,25 @@ export function BigMark({ className = '', assemble = false }: { className?: stri
   )
 }
 
-function AppleLogo() {
+/** Every installer by name, under a download button, so a visitor can pick another system or Windows on Arm */
+export function Platforms({ from, className = '' }: { from: string; className?: string }) {
+  const link = 'text-(--s-ink) underline decoration-(--s-faint) underline-offset-2 transition-colors hover:decoration-(--s-ink)'
   return (
-    // Sized to the cap height, and nudged up a hair so the leaf does not sit low against the label
-    <svg className="-mt-[0.12em] mr-[0.45em] size-[0.9em] shrink-0 fill-current" viewBox="0 0 814 1000" aria-hidden>
-      <path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z" />
-    </svg>
-  )
-}
-
-/** `from` tells the download log which button was pressed. See docs/website.md */
-export function Download({ from, large = false }: { from: string; large?: boolean }) {
-  return (
-    <a className={`${pill} ${large ? 'h-[46px] px-6 text-[16px]' : 'h-9 px-4 text-[14px]'}`} href={`/download?from=${from}`}>
-      <AppleLogo />
-      Download for Mac
-    </a>
+    <p className={`text-[13px] text-(--s-muted) ${className}`}>
+      For{' '}
+      <a className={link} href={`/download?from=${from}&os=mac`}>
+        Mac
+      </a>{' '}
+      and Windows (
+      <a className={link} href={`/download?from=${from}&os=windows&arch=x64`}>
+        x64
+      </a>
+      ,{' '}
+      <a className={link} href={`/download?from=${from}&os=windows&arch=arm64`}>
+        Arm
+      </a>
+      ). Python comes with it.
+    </p>
   )
 }
 
@@ -99,7 +86,7 @@ export function Nav() {
 
 export function Footer() {
   const groups: [string, [string, string, boolean?][]][] = [
-    ['Product', [...sections.map(([label, href]): [string, string] => [label, href]), ['Download for Mac', '/download?from=footer']]],
+    ['Product', [...sections.map(([label, href]): [string, string] => [label, href]), ['Download for Mac', '/download?from=footer&os=mac'], ['Download for Windows', '/download?from=footer&os=windows']]],
     ['Resources', [['Blog', '/blog'], ['RSS feed', '/blog/rss.xml'], ['Releases', 'https://github.com/amirhesham65/dalliance-releases/releases', true]]],
     ['Information', [['Support', `mailto:${site.supportEmail}`], ['Privacy policy', '/privacy']]],
   ]

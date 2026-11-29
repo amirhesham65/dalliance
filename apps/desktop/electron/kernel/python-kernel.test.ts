@@ -290,7 +290,8 @@ for (const { name, env, skip } of PATHS) {
         'open("out.txt", "a").write("y")',
         'try:\n    open("missing.csv")\nexcept FileNotFoundError:\n    pass',
         `open(${JSON.stringify(path.join(outside, 'elsewhere.csv'))}).read()`,
-        'os.close(os.open("data", os.O_RDONLY))',
+        // Windows can't open a folder, so there it raises instead of counting
+        'try:\n    os.close(os.open("data", os.O_RDONLY))\nexcept OSError:\n    pass',
       ].join('\n')
       const r = await kernel.execute(code, { store: true })
       expect(r.ok).toBe(true)
@@ -526,6 +527,40 @@ for (const { name, env, skip } of PATHS) {
       expect(r.outputs.at(-1)).toMatchObject({ type: 'error', ename: 'NameError' })
       expect(kernel.info()).toMatchObject({ status: 'idle', error: null })
     }, 20_000)
+  })
+
+  // How Stop works on Windows, which can't send the kernel SIGINT: an interrupt request on stdin
+  describe.skipIf(skip)(`PythonKernel interrupt by message (${name})`, () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'dalliance-kernel-'))
+    const kernel = new PythonKernel({ python: python!, cwd: dir, scratchDir: dir, env, interruptGraceMs: 3000, interruptBy: 'message' })
+    beforeAll(() => kernel.start(), 20_000)
+    afterAll(() => kernel.shutdown())
+
+    it('stops a running cell and keeps the variables', async () => {
+      await kernel.execute('kept = 1', { store: true })
+      const running = kernel.execute('import time\nwhile True: time.sleep(0.05)', { store: true })
+      await new Promise((r) => setTimeout(r, 300))
+      kernel.interrupt()
+      const result = await running
+      expect(result.ok).toBe(false)
+      expect(kernel.info().status).toBe('idle')
+      expect((await kernel.execute('kept', { store: false })).outputs).toEqual([{ type: 'text', text: '1' }])
+    })
+
+    it('runs code that only mentions interrupt as usual', async () => {
+      const r = await kernel.execute('word = "interrupt"\nword', { store: true })
+      expect(r.ok).toBe(true)
+      expect(r.outputs.at(-1)).toEqual({ type: 'text', text: "'interrupt'" })
+    })
+
+    it('still answers after an interrupt, in order', async () => {
+      const running = kernel.execute('import time\nwhile True: time.sleep(0.05)', { store: true })
+      const next = kernel.execute('kept + 1', { store: false })
+      await new Promise((r) => setTimeout(r, 300))
+      kernel.interrupt()
+      expect((await running).ok).toBe(false)
+      expect((await next).outputs).toEqual([{ type: 'text', text: '2' }])
+    })
   })
 }
 

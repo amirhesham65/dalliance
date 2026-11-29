@@ -25,7 +25,8 @@ import type { PrepareImage } from './harness/images'
 import { friendlyError, runCell } from './harness/run-cell'
 import { generateTitle, titleModel } from './harness/title'
 import type { Kernel, KernelEnvironment, KernelInfo } from './kernel/kernel'
-import { installPackages, pythonStatus, setupManagedEnv } from './kernel/python-env'
+import { installPackages, managedPython, pythonStatus, setupManagedEnv } from './kernel/python-env'
+import type { Uv } from './kernel/uv'
 import { installedPackages } from './kernel/python-packages'
 import { PythonKernel } from './kernel/python-kernel'
 import { listDirectory } from './workspace-files'
@@ -47,6 +48,8 @@ interface SessionOptions {
   /** Shrinks an image before the agent sees it. main.ts passes one on Electron's nativeImage; tests leave it out. */
   prepareImage?: PrepareImage
   chartTheme?: () => ChartThemeName
+  /** The bundled uv, which makes the app's own environment without a Python on the machine. Null without one */
+  uv?: Uv | null
 }
 
 /** How long a save waits for the kernel to say what it imported before it keeps the pins it has. */
@@ -147,7 +150,7 @@ export class NotebookSession {
   private logPython = (line: string) => this.options.send(IPC.pythonLog, line)
 
   async setupPython(): Promise<PythonState> {
-    await setupManagedEnv(this.envDir, this.logPython)
+    await setupManagedEnv(this.envDir, this.logPython, this.options.uv ?? null)
     await this.restart()
     return this.pythonState()
   }
@@ -323,7 +326,10 @@ export class NotebookSession {
         needsApproval: createApproval({ mode: this.options.settings.approvalMode }, this.trust),
         installPackages: async (packages) => {
           const lines: string[] = []
-          await installPackages(kernel.info().executable ?? 'python3', packages, (line) => lines.push(line))
+          const python = kernel.info().executable ?? 'python3'
+          // uv installs into the app's own environment; a Python the user chose keeps its own pip
+          const uv = path.resolve(python) === path.resolve(managedPython(this.envDir)) ? (this.options.uv ?? null) : null
+          await installPackages(python, packages, (line) => lines.push(line), uv)
           return lines.slice(-10).join('\n')
         },
         prepareImage: this.options.prepareImage,

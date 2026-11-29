@@ -2,10 +2,11 @@ import type { UpdateView } from '@dalliance/shared/ipc'
 
 /**
  * The latest release in the public releases repo, which the release workflow publishes to. Its `latest-mac.yml` is
- * the file electron-updater will read once releases are signed. See docs/releasing.md.
+ * the file electron-updater will read once releases are signed. The Mac and Windows builds share a version, so the
+ * app reads it on Windows too. See docs/releasing.md.
  */
 export const RELEASES = 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download'
-/** The website's download, which always serves the newest DMG. `from` tells the download log where the click came from. */
+/** The website's download, which serves the newest installer for the visitor's system. `from` tells the download log where the click came from. */
 export const DOWNLOAD_PAGE = 'https://dalliance.io/download?from=update'
 /** How often a running app looks again, for a window left open for days. */
 const CHECK_EVERY = 6 * 60 * 60 * 1000
@@ -19,7 +20,7 @@ interface UpdatesDeps {
 
 /**
  * Looks for a newer release. Releases are ad-hoc signed, so the app can't install one itself: a newer version is
- * offered as a download, and the user drags it over the old app. See docs/releasing.md.
+ * offered as a download: on a Mac the user drags it over the old app, on Windows the installer replaces it. See docs/releasing.md.
  */
 export class Updates {
   private found: UpdateView | null = null

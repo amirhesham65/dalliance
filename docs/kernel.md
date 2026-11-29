@@ -57,7 +57,7 @@ Replies:
 
 The script's request loop catches any exception per request. A request that fails outside the cell's own `try` gets an `error` output and a `done` with `ok: false`, and the kernel keeps running.
 
-`handle()` returns a request's last reply and the loop sends it, so every request gets exactly one `done`, `variables` or `environment`. The `SIGINT` handler, `on_interrupt()`, raises `KeyboardInterrupt` only while `interruptible` is set, which `run()` does just for the cell's own code, figures and value. An interrupt that lands between requests or while the kernel sends a reply is ignored, so it can't skip the reply and leave the request hanging.
+`handle()` returns a request's last reply and the loop sends it, so every request gets exactly one `done`, `variables` or `environment`. Requests are read on their own thread, `reader()`, and queued for the main loop, so a request can arrive while a cell runs. An `{"op": "interrupt"}` request is handled there and never queued: it calls `_thread.interrupt_main()`, which simulates `SIGINT` in the main thread. That's how Stop reaches the kernel on Windows, which can't send a child `SIGINT`; elsewhere the app sends the signal. Either way the `SIGINT` handler, `on_interrupt()`, raises `KeyboardInterrupt` only while `interruptible` is set, which `run()` does just for the cell's own code, figures and value. An interrupt that lands between requests or while the kernel sends a reply is ignored, so it can't skip the reply and leave the request hanging.
 
 ## Executing code
 
@@ -142,7 +142,7 @@ How the shell is set up to fit the kernel:
 | `DisplayPublisher` | `Publisher`: turns each display bundle into outputs within the run's budget, instead of printing it |
 | `display_formatter.format` | Hands tables and matplotlib objects back to the kernel's own outputs, unformatted |
 | `showtraceback`, `showsyntaxerror` | Emit an `error` output with Python's usual traceback. Frames from the kernel and from IPython's package are dropped, and so are event loop frames at the top when a Stop lands in an `await` |
-| `system`, `getoutput` | `run_command()`: the command runs with stdin on `/dev/null`, its output streams as `stdout` and `stderr`, and a Stop sends `SIGINT` to its process group, then `SIGKILL` a second later, then stops the cell |
+| `system`, `getoutput` | `run_command()`: the command runs with stdin on `/dev/null`, its output streams as `stdout` and `stderr`, and a Stop sends `SIGINT` to its process group, then `SIGKILL` a second later, then stops the cell. Windows has neither, so there the command is terminated at once |
 | `%matplotlib` | Does nothing. Figures are collected after each run anyway, with the kernel's chart defaults. `%pylab` raises a `UsageError` |
 | History | In memory only (`hist_file=":memory:"`). IPython 9's copies of every print and every error are turned off, since nothing reads them and they grow without bound |
 
@@ -212,7 +212,7 @@ Each execute gets a fresh `Budget`, so one cell can't flood the app or the agent
 
 Notes don't count against the budget. The `Output` type in `packages/shared` has no field for them, so a note is an ordinary stderr stream.
 
-`python-kernel.test.ts` covers each limit and the interrupt escalation below. `kernel-protocol.test.ts` drives the script over raw pipes, interrupts printing loops again and again, and checks that every line parses and every request gets its `done`. Both files run these suites twice, through IPython and on the plain path with `DALLIANCE_KERNEL_NO_IPYTHON=1`, and `python-kernel.test.ts` adds one suite for what only IPython does. The IPython runs are skipped when the test machine's Python lacks IPython 8 or 9. CI installs it.
+`python-kernel.test.ts` covers each limit and the interrupt escalation below. `kernel-protocol.test.ts` drives the script over raw pipes, interrupts printing loops again and again, and checks that every line parses and every request gets its `done`. Both files run these suites twice, through IPython and on the plain path with `DALLIANCE_KERNEL_NO_IPYTHON=1`, and `python-kernel.test.ts` adds one suite for what only IPython does, and one that stops cells by interrupt request, the Windows path. CI runs both files on Windows too. The IPython runs are skipped when the test machine's Python lacks IPython 8 or 9. CI installs it.
 
 ## Lifecycle
 
@@ -223,7 +223,7 @@ Notes don't count against the budget. The `Output` type in `packages/shared` has
 - `openWorkspace(dir)` restarts it in the new notebook's folder and remembers the folder. New and opened notebooks always get a fresh kernel.
 - `moveWorkspace(dir)` runs `os.chdir()` in the live kernel after Save As into another folder, so variables survive.
 - `restart()` bumps a generation counter, shuts the kernel down and warms up a new one. A kernel that was still starting when the restart came is discarded once it's up: it belongs to an older generation and may be in the old folder, so `ensureKernel()` shuts it down and hands its waiters the current one. Verify restarts through this too, so it never runs a second kernel beside the first.
-- `interrupt()` sends `SIGINT`, but only while the kernel is busy. The script ignores an interrupt that lands between requests.
+- `interrupt()` sends `SIGINT`, or on Windows writes an interrupt request to the kernel's stdin, but only while the kernel is busy. `interruptBy` in the options picks one, so tests cover the Windows path on any platform. The script ignores an interrupt that lands between requests.
 - If the run is still going 5 seconds after `interrupt()`, because the cell swallows `KeyboardInterrupt` or sits in C code that never checks for signals, `PythonKernel` `SIGKILL`s the process. The running request and everything queued behind it reject with `KILLED_AFTER_INTERRUPT`, "The kernel didn't stop, so it was restarted. Variables were lost.", and the status goes `dead` with that as the error. The session's next `ensureKernel()` starts a fresh kernel. Pressing Stop again doesn't push the deadline back, and a run that finishes in time cancels it. `interruptGraceMs` in the options changes the 5 seconds, for tests.
 - `shutdown()` closes stdin, sends `SIGTERM`, and `SIGKILL`s after 2 seconds.
 - If the process exits on its own, pending requests reject with the stderr tail as the error, and the status goes `dead`.
@@ -242,7 +242,11 @@ On a Mac, an app started from the Dock gets a `PATH` like `/usr/bin:/bin`, where
 
 It also reports which of `pandas`, `numpy` and `matplotlib` are missing. The renderer shows a banner when any are.
 
-`setupManagedEnv()` creates the venv with the system Python if needed, then pip-installs `BASE_PACKAGES` (the three above plus SciPy, statsmodels, seaborn, scikit-learn and IPython), streaming lines to the renderer over `python-log`. Changing `pythonPath` in Settings restarts the kernel.
+`setupManagedEnv()` makes the managed environment with uv, which ships inside the app, so nobody has to install Python. `uv venv --python 3.12 --managed-python --seed` downloads a standalone CPython (Astral's builds) into `userData/python-runtimes/` and creates the venv from it; `--managed-python` never picks a Python from the system, and `--seed` puts pip in the venv for code that runs it. Then `uv pip install` installs `BASE_PACKAGES` (the three above plus SciPy, statsmodels, seaborn, scikit-learn and IPython), streaming lines to the renderer over `python-log`. On a fast connection it all takes seconds. uv's cache is `userData/uv-cache/`, and `UV_NO_CONFIG` keeps a user's own uv settings out of it. Changing `pythonPath` in Settings restarts the kernel.
+
+`findUv()` in `uv.ts` finds uv: in the packaged app's resources (`resources/uv/uv`, or `uv.exe` on Windows), or under `build/uv/` in a development checkout. `scripts/fetch-uv.mjs` puts it there, at a pinned version with pinned SHA-256s: the build scripts fetch it for their platform (a universal binary for the Mac, x64 and Arm64 for Windows), and `pnpm dev` for the machine it runs on. Without uv, a checkout that couldn't fetch it, `setupManagedEnv()` makes the venv from the newest system Python and pip-installs the packages, as it did before.
+
+The agent's package installs go through uv too when the kernel runs the managed environment. A Python the user chose in Settings keeps its own pip.
 
 When `BASE_PACKAGES` grows, an existing managed environment doesn't pick up the new packages on its own. The update in Settings > Python runs `setupManagedEnv()` again, which installs the whole list into the existing venv.
 

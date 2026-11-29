@@ -40,7 +40,8 @@ describe.skipIf(!python)('installedPackages', () => {
     expect((err as Error).message).not.toContain('import json')
   })
 
-  it('says it timed out when the Python takes too long', async () => {
+  // The fake Pythons are shell scripts, which Windows can't run
+  it.skipIf(process.platform === 'win32')('says it timed out when the Python takes too long', async () => {
     const dir = folder()
     const slow = path.join(dir, 'slow-python')
     writeFileSync(slow, '#!/bin/sh\nexec sleep 5\n')
@@ -48,7 +49,7 @@ describe.skipIf(!python)('installedPackages', () => {
     await expect(installedPackages(slow, { cwd: dir, timeoutMs: 200 })).rejects.toThrow(`${slow} took longer than 0.2 seconds to list its libraries.`)
   })
 
-  it('says so when the Python answers with something else', async () => {
+  it.skipIf(process.platform === 'win32')('says so when the Python answers with something else', async () => {
     const dir = folder()
     const odd = path.join(dir, 'odd-python')
     writeFileSync(odd, '#!/bin/sh\necho hello\n')

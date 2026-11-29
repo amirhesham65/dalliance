@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import type { Uv } from './uv'
 
 const run = promisify(execFile)
 
@@ -93,6 +94,15 @@ async function version(python: string, exec: Exec = realExec): Promise<string | 
     return match ? match[1] : null
   } catch {
     return null
+  }
+}
+
+async function hasPip(python: string, exec: Exec = realExec): Promise<boolean> {
+  try {
+    await exec(python, ['-m', 'pip', '--version'], { timeout: 15000 })
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -215,9 +225,23 @@ class CommandError extends Error {
   }
 }
 
-function stream(cmd: string, args: string[], onLog: (line: string) => void): Promise<void> {
+/** uv settings from the user's environment that are about reaching the network, not what gets installed, so they're kept. */
+const KEPT_UV_SETTINGS = new Set(['UV_NATIVE_TLS', 'UV_SYSTEM_CERTS', 'UV_HTTP_TIMEOUT'])
+
+/**
+ * The environment for a command. For the bundled uv (an `env` with UV_ settings), the user's own UV_ settings are left
+ * out, like their uv.toml: UV_OFFLINE or an index that isn't reachable would stop the app downloading its Python.
+ * PATH, proxies and certificate settings come through.
+ */
+export function commandEnv(env: Record<string, string>, parent: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const forUv = Object.keys(env).some((key) => key.startsWith('UV_'))
+  const inherited = forUv ? Object.fromEntries(Object.entries(parent).filter(([key]) => !key.startsWith('UV_') || KEPT_UV_SETTINGS.has(key))) : parent
+  return { ...inherited, PIP_DISABLE_PIP_VERSION_CHECK: '1', ...env }
+}
+
+function stream(cmd: string, args: string[], onLog: (line: string) => void, env: Record<string, string> = {}): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { env: { ...process.env, PIP_DISABLE_PIP_VERSION_CHECK: '1' } })
+    const child = spawn(cmd, args, { env: commandEnv(env) })
     // Kept for the error, so a caller can tell why it failed
     const tail: string[] = []
     const forward = (chunk: Buffer) => {
@@ -235,16 +259,34 @@ function stream(cmd: string, args: string[], onLog: (line: string) => void): Pro
   })
 }
 
-/** Create the app's own virtual environment and install the base packages into it. */
-export async function setupManagedEnv(envDir: string, onLog: (line: string) => void): Promise<string> {
+/** The Python the app's own environment is made with, when uv downloads it. */
+export const MANAGED_PYTHON_VERSION = '3.12'
+
+/**
+ * Create the app's own virtual environment and install the base packages into it. With the bundled uv, it downloads
+ * a standalone Python into the app's data folder (`--managed-python` never picks one from the system), so nothing has
+ * to be installed first. `--seed` puts pip in the environment, for code that runs it. Without uv, a development
+ * checkout that hasn't fetched it, the environment is made from a Python on the machine, as before.
+ */
+export async function setupManagedEnv(envDir: string, onLog: (line: string) => void, uv: Uv | null = null): Promise<string> {
   const python = managedPython(envDir)
   if (!existsSync(python)) {
-    const system = await findSystemPython()
-    if (!system) throw new Error('No Python 3.9 or later was found. Install Python from python.org or Homebrew, then try again.')
-    onLog(`Creating a Python environment with ${system}`)
-    await stream(system, ['-m', 'venv', envDir], onLog)
+    if (uv) {
+      onLog(`Downloading Python ${MANAGED_PYTHON_VERSION} for Dalliance`)
+      // --clear: a folder left by a setup that stopped part way is made again
+      await stream(uv.path, ['venv', envDir, '--python', MANAGED_PYTHON_VERSION, '--managed-python', '--seed', '--clear'], onLog, uv.env)
+    } else {
+      const system = await findSystemPython()
+      if (!system) throw new Error('No Python 3.9 or later was found. Install Python from python.org or Homebrew, then try again.')
+      onLog(`Creating a Python environment with ${system}`)
+      await stream(system, ['-m', 'venv', envDir], onLog)
+    }
+  } else if (uv && !(await hasPip(python))) {
+    // A setup that stopped after making the Python but before seeding pip. uv doesn't need it, but %pip in a cell does
+    onLog('Adding pip to the environment')
+    await installPackages(python, ['pip'], onLog, uv)
   }
-  await installPackages(python, BASE_PACKAGES.map(pipSpec), onLog)
+  await installPackages(python, BASE_PACKAGES.map(pipSpec), onLog, uv)
   return python
 }
 
@@ -267,13 +309,18 @@ const EXTERNALLY_MANAGED = /externally-managed-environment/
 export const EXTERNALLY_MANAGED_MESSAGE =
   "This Python is managed by Homebrew or the system, so pip won't install packages into it. Set up the managed environment in Settings > Python, then try again."
 
-export async function installPackages(python: string, packages: string[], onLog: (line: string) => void) {
+/**
+ * Installs packages into `python`. Pass `uv` only for the app's own environment: uv installs there in seconds. Any other
+ * Python, one the user chose, keeps using its own pip.
+ */
+export async function installPackages(python: string, packages: string[], onLog: (line: string) => void, uv: Uv | null = null) {
   if (!packages.every(isPackageSpec)) throw new Error('Package names must start with a letter or number and can only contain letters, numbers and version specifiers.')
   if (!packages.length) return
   onLog(`Installing ${packages.join(', ')}`)
   try {
-    // `--` ends pip's options, so nothing after it can be read as a flag.
-    await stream(python, ['-m', 'pip', 'install', '--', ...packages], onLog)
+    // `--` ends the options, so nothing after it can be read as a flag.
+    if (uv) await stream(uv.path, ['pip', 'install', '--python', python, '--', ...packages], onLog, uv.env)
+    else await stream(python, ['-m', 'pip', 'install', '--', ...packages], onLog)
   } catch (err) {
     // Not retried with --break-system-packages: that can break the tools Homebrew or the OS runs
     if (err instanceof CommandError && EXTERNALLY_MANAGED.test(err.output)) throw new Error(EXTERNALLY_MANAGED_MESSAGE)

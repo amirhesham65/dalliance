@@ -188,7 +188,7 @@ function PythonStep({ python, api }: { python: PythonState | null; api: Dallianc
         : `Found Python ${version} on this computer, with pandas, NumPy and matplotlib.`
       : python.python
         ? `Found Python ${version}, but it is missing ${python.missingPackages.join(', ')}.`
-        : 'No Python found on this computer yet.'
+        : 'No Python yet. Dalliance can set up its own.'
 
   return (
     <>
@@ -214,7 +214,7 @@ function PythonStep({ python, api }: { python: PythonState | null; api: Dallianc
               A private environment
               {!ready && <span className="text-xs font-normal text-go">Recommended</span>}
             </p>
-            <p className="text-[12.5px] leading-[1.5] text-muted-foreground">Made in the app's data folder with pandas, NumPy and matplotlib. Takes about a minute.</p>
+            <p className="text-[12.5px] leading-[1.5] text-muted-foreground">Dalliance downloads its own Python with pandas, NumPy, SciPy and matplotlib into its data folder. Nothing else to install, and nothing else on this computer changes. Takes about a minute.</p>
           </div>
           <Button variant={ready ? 'outline' : 'default'} size="sm" disabled={installing} onClick={() => void setup()}>
             {installing && <Loader2 className="animate-spin" />}

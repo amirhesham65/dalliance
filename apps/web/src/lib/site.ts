@@ -9,10 +9,10 @@ export const site = {
   title: 'Dalliance · Reproducible AI data analysis for researchers',
   // The home page's headline and the line under it, also on the social card
   headline: 'You do the analysis. Dalliance writes the code.',
-  tagline: 'Ask questions about your data in plain English. Every result runs on your Mac and comes with the steps to reproduce it.',
+  tagline: 'Ask questions about your data in plain English. Every result runs on your computer and comes with the steps to reproduce it.',
   // The search snippet, inside 160 characters
   description:
-    'Ask questions about your data in plain English. Dalliance writes and runs the Python on your Mac, checks it, and keeps every step so results can be reproduced.',
+    'Ask questions about your data in plain English. Dalliance writes and runs the Python on your computer, checks it, and keeps every step to reproduce it.',
   keywords: [
     'AI data analysis',
     'reproducible research',
@@ -24,12 +24,12 @@ export const site = {
     'life science data analysis',
     'biostatistics',
     'survival analysis',
-    'Mac data analysis app',
+    'data analysis app for Mac and Windows',
     'ipynb',
   ],
   // When the home page's and the privacy page's own copy last changed, for the sitemap. The privacy page shows its date
-  homeUpdated: '2026-11-28',
-  privacyUpdated: '2026-11-28',
+  homeUpdated: '2026-11-29',
+  privacyUpdated: '2026-11-29',
   // Where customers reach a person. Shown in the FAQ, the footer and the privacy page
   supportEmail: 'support@dalliance.io',
   // The canvas behind every page, light and dark, for the browser chrome and the web app manifest
@@ -38,6 +38,11 @@ export const site = {
   // ZERO_DATA_RETENTION=off on the Hobby team. Turn it on only once every call carries the flag: move the team to Pro,
   // remove that variable, check a call. See docs/deploying.md and docs/website.md
   zeroDataRetention: false as boolean,
-  // The latest release in the public releases repo, which the release workflow publishes to. See docs/releasing.md
-  downloadUrl: 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance.dmg',
+  // The installers on the latest release in the public releases repo, which the release workflow publishes to.
+  // /download picks one. See docs/releasing.md
+  downloads: {
+    mac: 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance.dmg',
+    'windows-x64': 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance-Setup-x64.exe',
+    'windows-arm64': 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance-Setup-arm64.exe',
+  },
 } as const

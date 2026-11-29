@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag that matches apps/desktop's version, e.g. v0.1.0, to build Dalliance.dmg
-# and publish it to amirhesham65/dalliance-releases, where the website's Download button points.
+# Push a tag that matches apps/desktop's version, e.g. v0.7.0, to build the Mac and Windows installers and publish
+# them to amirhesham65/dalliance-releases, where the website's download buttons point.
 on:
   push:
     tags: ['v*']
@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  dmg:
-    name: Build and publish Dalliance.dmg
+  mac:
+    name: Build Dalliance.dmg
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -35,15 +35,62 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run lint typecheck test
       - run: pnpm --filter @dalliance/desktop dist:mac --publish never
+      # The zip and its blockmap are what electron-updater will download once releases are signed. See docs/releasing.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            apps/desktop/release/Dalliance.dmg
+            apps/desktop/release/Dalliance.zip
+            apps/desktop/release/Dalliance.zip.blockmap
+            apps/desktop/release/latest-mac.yml
+          if-no-files-found: error
+
+  windows:
+    name: Build the Windows installers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      # The kernel tests run against a real Python on Windows too, where pipes and Stop work differently
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install pandas numpy matplotlib 'ipython>=8,<10'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @dalliance/desktop test
+      # One installer per architecture: Dalliance-Setup-x64.exe and Dalliance-Setup-arm64.exe
+      - run: pnpm --filter @dalliance/desktop dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            apps/desktop/release/Dalliance-Setup-x64.exe
+            apps/desktop/release/Dalliance-Setup-arm64.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
       # This repo is private, so downloads come from the public amirhesham65/dalliance-releases, which holds only
       # installers. The website's /download points at its latest release, and the app reads latest-mac.yml there to
-      # tell a newer version is out. The zip and its blockmap are what electron-updater will download once releases
-      # are signed. See docs/releasing.md
-      - name: Publish the installer
+      # tell a newer version is out, on either platform. See docs/releasing.md
+      - name: Publish the installers
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        working-directory: apps/desktop/release
-        run: gh release create "$GITHUB_REF_NAME" Dalliance.dmg Dalliance.zip Dalliance.zip.blockmap latest-mac.yml --repo amirhesham65/dalliance-releases --title "Dalliance ${GITHUB_REF_NAME#v}" --notes-file "$GITHUB_WORKSPACE/.github/release-notes.md"
+        working-directory: installers
+        run: gh release create "$GITHUB_REF_NAME" Dalliance.dmg Dalliance.zip Dalliance.zip.blockmap latest-mac.yml Dalliance-Setup-x64.exe Dalliance-Setup-arm64.exe --repo amirhesham65/dalliance-releases --title "Dalliance ${GITHUB_REF_NAME#v}" --notes-file "$GITHUB_WORKSPACE/.github/release-notes.md"
       - name: Record the release here
         env:
           GH_TOKEN: ${{ github.token }}

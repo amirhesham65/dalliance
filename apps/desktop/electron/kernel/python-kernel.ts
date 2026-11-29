@@ -26,6 +26,12 @@ export interface PythonKernelOptions {
   onStatus?: (info: KernelInfo) => void
   /** How long a run may keep going after interrupt() before the process is killed. */
   interruptGraceMs?: number
+  /**
+   * How Stop reaches the kernel: `signal` sends SIGINT, `message` writes an interrupt request to its stdin. Windows can't
+   * deliver SIGINT to a child (Node kills it instead), so it uses `message`; elsewhere `signal`, which also stops a
+   * blocking call like time.sleep() at once. Tests pass `message` to cover the Windows path on any platform.
+   */
+  interruptBy?: 'signal' | 'message'
 }
 
 function filesRead(v: unknown): FilesRead {
@@ -196,14 +202,15 @@ export class PythonKernel implements Kernel {
   }
 
   /**
-   * Send SIGINT, like Ctrl+C. A run that is still going after the grace period, because it swallowed the
+   * Send SIGINT, like Ctrl+C, or on Windows an interrupt request (see `interruptBy`). A run that is still going after the grace period, because it swallowed the
    * KeyboardInterrupt or sits in C code that never checks for signals, gets the process killed instead:
    * pending requests reject with KILLED_AFTER_INTERRUPT and the status goes dead, so the next use starts a new one.
    */
   interrupt() {
     const child = this.child
     if (!child || this.status !== 'busy') return
-    child.kill('SIGINT')
+    if ((this.options.interruptBy ?? (process.platform === 'win32' ? 'message' : 'signal')) === 'message') child.stdin?.write('{"op":"interrupt"}\n')
+    else child.kill('SIGINT')
     if (this.escalation) return
     this.escalation = setTimeout(() => {
       this.escalation = null

@@ -671,7 +671,7 @@ function NewPrompt({ onRun, ran, onFound }: { onRun: (kind: Kind) => void; ran: 
         <>
           This demo runs a few prompts about one trial. In Dalliance you ask anything about your own data.{' '}
           <a href="/download?from=demo" className="text-(--a-fg)">
-            Download for macOS
+            Download Dalliance
           </a>
         </>,
       )

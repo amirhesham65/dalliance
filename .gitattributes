@@ -1,0 +1,2 @@
+# Keep LF everywhere, Windows checkouts included: the kernel script, the shell installer and the test fixtures expect it
+* text=auto eol=lf

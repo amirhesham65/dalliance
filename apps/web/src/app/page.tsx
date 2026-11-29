@@ -3,7 +3,9 @@ import { Demo } from '@/components/demo/Demo'
 import { Showcase } from '@/components/home/Showcase'
 import { Articles, Careful, Closing, Faq, Pricing, Privacy, Prompts, Reproducible, Statement, TrustStrip, Versus } from '@/components/home/Sections'
 import { faqs } from '@/lib/faqs'
-import { BigMark, Download, Footer, Nav, band, h1, serif, wrap } from '@/components/site/ui'
+import { BigMark, Footer, Nav, Platforms } from '@/components/site/ui'
+import { Download } from '@/components/site/Download'
+import { band, h1, serif, wrap } from '@/components/site/styles'
 import { feedAlternate, listPosts } from '@/lib/blog'
 import { jsonLdScript, publisher } from '@/lib/seo'
 import { site } from '@/lib/site'
@@ -38,7 +40,7 @@ const jsonLd = {
       url: `${site.url}/`,
       applicationCategory: 'BusinessApplication',
       applicationSubCategory: 'Data analysis',
-      operatingSystem: 'macOS',
+      operatingSystem: 'macOS, Windows',
       downloadUrl: `${site.url}/download`,
       screenshot: `${site.url}${heroShot.src}`,
       // The Pro plan, as Pricing on this page states it
@@ -98,9 +100,9 @@ export default async function Home() {
             <div style={{ animationDelay: '740ms' }} className="site-fade mt-11">
               <Download from="hero" large />
             </div>
-            <p style={{ animationDelay: '740ms' }} className="site-fade mt-4 text-[13px] text-(--s-muted)">
-              For Mac, with Python 3.9 or newer.
-            </p>
+            <div style={{ animationDelay: '740ms' }} className="site-fade mt-4">
+              <Platforms from="hero" />
+            </div>
           </div>
 
           {/* The working demo, on a soft grey stage */}

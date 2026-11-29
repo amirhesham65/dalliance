@@ -2,7 +2,7 @@
 
 A signed-in user can subscribe to a plan. Polar is the merchant of record: it runs checkout, charges the card, handles sales tax and sends invoices. Convex keeps a copy of each subscription from Polar's webhooks, and the app reads it live. Signing in comes first, see [accounts.md](accounts.md).
 
-The plan is what runs the models. It includes a number of credits each billing period. Every model call the app makes goes through a proxy on the cloud site that checks the plan, calls Vercel AI Gateway on Dalliance's key with zero data retention, and counts what the call cost against the plan's credits. See [Models](#models) and [Zero data retention](#zero-data-retention).
+The plan is what runs the models. It includes a number of credits each billing period. Every model call the app makes goes through a proxy on the cloud site that checks the plan, calls Vercel AI Gateway on Dalliance's key, with zero data retention when it's on (production runs without it for now), and counts what the call cost against the plan's credits. See [Models](#models) and [Zero data retention](#zero-data-retention).
 
 | Piece | Code | Does |
 | --- | --- | --- |
@@ -83,7 +83,9 @@ The app knows each call's generation id: the gateway puts it in the call's provi
 
 ## Zero data retention
 
-Every model call runs with zero data retention. The app has no other route to a model, so this covers all of them. It isn't a setting, and the app can't turn it off: the proxy enforces it, whatever the app sends.
+With the flag on, every model call runs with zero data retention. The app has no other route to a model, so this covers all of them. It isn't a setting in the app, and the app can't turn it off: the proxy enforces it, whatever the app sends.
+
+**Production runs without it for now.** The Vercel team is on the Hobby plan, so the cloud site has `ZERO_DATA_RETENTION=off` and calls go without the flag. The app and the website don't claim zero data retention until it's back on (`CLOUD_RETENTION` in the app, `site.zeroDataRetention` on the website).
 
 It holds because of two things the proxy does, in `apps/cloud/src/lib/zdr.ts`:
 
@@ -94,7 +96,7 @@ A refresh of `/v1/models` that fails keeps the last list. If the list hasn't loa
 
 **The gateway only allows it on a paid Vercel plan.** On a Hobby team the gateway refuses every call carrying the flag with 403 `ZdrUnauthorizedError`. The proxy turns that into a 503 that says hosted models aren't available, rather than letting the app read it as a rejected key, and logs `gateway refused zero data retention`. The fix is on Vercel: the team that owns `AI_GATEWAY_API_KEY` needs a Pro or Enterprise plan.
 
-**Before that, `ZERO_DATA_RETENTION=off` on the cloud site sends calls without the flag**, so a deployment on a Hobby team can still run models while it's being built. Only the exact value `off` does it; anything else, or unset, keeps the flag. The model list is still filtered, so it matches what production offers. The site logs a warning when it starts with it off. It must never be set in production: the product promises zero data retention, and the app says so.
+**Before that, `ZERO_DATA_RETENTION=off` on the cloud site sends calls without the flag**, so a deployment on a Hobby team can still run models while it's being built. Only the exact value `off` does it; anything else, or unset, keeps the flag. The model list is still filtered, so it matches what production offers. The site logs a warning when it starts with it off. Production has it set until the team is on a paid plan. Take it off then, and turn the claims back on in the app and on the website.
 
 Zero data retention is not a HIPAA business associate agreement.
 
