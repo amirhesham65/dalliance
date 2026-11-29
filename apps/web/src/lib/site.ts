@@ -34,10 +34,10 @@ export const site = {
   supportEmail: 'support@dalliance.io',
   // The canvas behind every page, light and dark, for the browser chrome and the web app manifest
   canvas: { light: '#f9f9f9', dark: '#111111' },
-  // Whether the pages claim that every model call runs with zero data retention. On, but production doesn't do it yet:
-  // dalliance-cloud still sets ZERO_DATA_RETENTION=off because the Vercel team is on Hobby. Move the team to Pro and
-  // remove that variable before any page with this claim ships. See docs/deploying.md and docs/website.md
-  zeroDataRetention: true as boolean,
+  // Whether the pages claim that every model call runs with zero data retention. Off while dalliance-cloud sets
+  // ZERO_DATA_RETENTION=off on the Hobby team. Turn it on only once every call carries the flag: move the team to Pro,
+  // remove that variable, check a call. See docs/deploying.md and docs/website.md
+  zeroDataRetention: false as boolean,
   // The latest release in the public releases repo, which the release workflow publishes to. See docs/releasing.md
   downloadUrl: 'https://github.com/amirhesham65/dalliance-releases/releases/latest/download/Dalliance.dmg',
 } as const
