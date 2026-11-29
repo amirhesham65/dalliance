@@ -18,4 +18,4 @@ The website's /v2 preview also uses Manrope, through Google Fonts, and Geist Ser
 
 ## Model maker logos
 
-The logos in `apps/desktop/src/assets/makers/` come from `@lobehub/icons-static-svg`, under the MIT License, (c) LobeHub. So do the model makers' marks on the website, from version 1.95.1: Claude, Gemini, OpenAI, Grok and Kimi in `apps/web/src/components/v2/ModelLogos.tsx`, and Qwen, Meta, Mistral and DeepSeek in `apps/web/public/makers/`. The logos are trademarks of their owners.
+The logos in `apps/desktop/src/assets/makers/` come from `@lobehub/icons-static-svg`, under the MIT License, (c) LobeHub. So do the model makers' marks on the website, from version 1.95.1: Claude, Gemini, OpenAI, Grok and Kimi in `apps/web/src/components/v2/ModelLogos.tsx`, and Qwen, Meta, Mistral, DeepSeek, Amazon Nova, Nvidia, MiniMax, Zhipu (GLM), Tencent Hunyuan and Fireworks in `apps/web/public/makers/`. The logos are trademarks of their owners.

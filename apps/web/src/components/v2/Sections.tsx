@@ -4,7 +4,7 @@ import { MARK_SQUARES } from '@dalliance/brand/mark'
 import { CoverImage } from '../CoverImage'
 import { formatDate, type Post } from '@/lib/blog'
 import { site } from '@/lib/site'
-import { ClaudeLogo, GeminiLogo, MoreMakers, OpenAILogo } from './ModelLogos'
+import { ClaudeLogo, GeminiLogo, MoreMakers, MoreMakersChip, OpenAILogo } from './ModelLogos'
 import { BigMark, Download, band, h1, h2, serif, wrap } from './parts'
 
 const card = 'demo rounded-xl bg-(--a-bg) text-(--a-fg) shadow-(--a-shadow) font-sans'
@@ -722,7 +722,7 @@ export function Pricing() {
                 <OpenAILogo className="size-5" />
                 GPT
               </span>
-              <MoreMakers />
+              <MoreMakersChip />
             </span>
           </PriceRow>
           <PriceRow detail="As 1,000 credits, about a cent each. Turn on costs to see what each cell used.">$10 of AI use every month</PriceRow>

@@ -92,3 +92,67 @@ export function MoreMakers({ className = '' }: { className?: string }) {
     </span>
   )
 }
+
+// Every maker beyond the big three that Dalliance Cloud offered on 2026-11-28 (18 makers in all). The chip's count comes
+// from this list, so update it when the gateway's list changes. Makers without a mark in the icon set get a monogram
+const ALL_MORE: { name: string; maker: string; src?: string; Mark?: typeof GrokLogo }[] = [
+  { name: 'Qwen', maker: 'Alibaba', src: '/makers/qwen.svg' },
+  { name: 'Grok', maker: 'xAI', Mark: GrokLogo },
+  { name: 'Llama', maker: 'Meta', src: '/makers/meta.svg' },
+  { name: 'Mistral', maker: 'Mistral AI', src: '/makers/mistral.svg' },
+  { name: 'DeepSeek', maker: 'DeepSeek', src: '/makers/deepseek.svg' },
+  { name: 'Kimi', maker: 'Moonshot', Mark: KimiLogo },
+  { name: 'Nova', maker: 'Amazon', src: '/makers/nova.svg' },
+  { name: 'Nemotron', maker: 'Nvidia', src: '/makers/nvidia.svg' },
+  { name: 'MiniMax', maker: 'MiniMax', src: '/makers/minimax.svg' },
+  { name: 'GLM', maker: 'Z.ai', src: '/makers/glm.svg' },
+  { name: 'Hunyuan', maker: 'Tencent', src: '/makers/hunyuan.svg' },
+  { name: 'Ember', maker: 'Fireworks', src: '/makers/fireworks.svg' },
+  { name: 'Inkling', maker: 'Thinking Machines' },
+  { name: 'Ultramarine', maker: 'Paper Instruments' },
+  { name: 'Particle', maker: 'Particle' },
+]
+
+function MakerMark({ m }: { m: (typeof ALL_MORE)[number] }) {
+  if (m.Mark) return <m.Mark className="size-4 text-(--v-ink)" />
+  if (m.src) return <img src={m.src} alt="" width={16} height={16} className="size-4" />
+  return <span className="text-[10px] font-semibold text-(--v-muted)">{m.maker[0]}</span>
+}
+
+/**
+ * A "+15 more" chip that opens the rest of the makers on hover or keyboard focus (a tap focuses it on touch screens).
+ * The panel is CSS only: group-hover and group-focus-within show it.
+ */
+export function MoreMakersChip() {
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        className="rounded-full bg-(--v-card) px-3 py-1 text-[13px] font-semibold text-(--v-ink) ring-1 ring-(--v-line) transition-colors hover:bg-(--v-tile)"
+        aria-describedby="more-makers"
+      >
+        +{ALL_MORE.length} more
+      </button>
+      <span
+        id="more-makers"
+        role="tooltip"
+        className="pointer-events-none invisible absolute right-0 bottom-full z-20 mb-3 w-[340px] translate-y-1 rounded-2xl bg-(--v-card) p-4 opacity-0 shadow-(--v-card-shadow) ring-1 ring-(--v-line) transition-[opacity,translate,visibility] duration-150 ease-out group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 max-sm:right-auto max-sm:left-0"
+      >
+        <span className="block text-[11px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">Also included</span>
+        <span className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
+          {ALL_MORE.map((m) => (
+            <span key={m.name} className="flex items-center gap-2.5">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-(--v-canvas) ring-1 ring-(--v-line)">
+                <MakerMark m={m} />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-[13px] font-medium text-(--v-ink)">{m.name}</span>
+                <span className="block truncate text-[11px] text-(--v-muted)">{m.maker}</span>
+              </span>
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
+  )
+}
