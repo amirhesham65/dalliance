@@ -69,7 +69,7 @@ The privacy page lists the check, so change both together.
 curl -fsSL https://dalliance.io/install.sh | sh
 ```
 
-curl doesn't quarantine what it downloads, so Gatekeeper never checks the app. The script downloads the DMG through `/download?from=install`, mounts it, and replaces `Dalliance.app` in `/Applications`, or in `~/Applications` when `/Applications` isn't writable. It stops if Dalliance is running. The home page shows the command under each download button, from `InstallCommand` in `apps/web/src/components/`. Once releases are notarized it isn't needed, but it keeps working.
+curl doesn't quarantine what it downloads, so Gatekeeper never checks the app. The script downloads the DMG through `/download?from=install`, mounts it, and replaces `Dalliance.app` in `/Applications`, or in `~/Applications` when `/Applications` isn't writable. It stops if Dalliance is running. The website doesn't show the command: it's written for researchers who don't use Terminal. So until releases are notarized, a download from the site meets the unidentified developer warning on first open. Notarizing, below, removes it.
 
 ## Signing, notarization and auto-update
 

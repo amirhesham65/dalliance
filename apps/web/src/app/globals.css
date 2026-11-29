@@ -1,6 +1,6 @@
 @import "@dalliance/brand/theme.css";
 
-/* The Dalliance site. The palette, theme and base styles come from @dalliance/brand */
+/* The Dalliance site. Tailwind and the brand theme come from @dalliance/brand; the site's own palette is further down */
 
 /* The live demo in the hero draws the app itself, so it takes the app's palette from apps/desktop/src/index.css,
    light and dark, rather than the site's. Change both together. */
@@ -85,90 +85,99 @@
 @keyframes demo-rise { from { opacity: 0; transform: translateY(2px); } }
 @keyframes demo-glow { 50% { background: color-mix(in srgb, var(--a-ink) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-ink) 16%, transparent); } }
 
+/* The site: a quiet grey canvas, Manrope for text, Geist Serif for headings, rounded tiles and black pill buttons.
+   These tokens drive every page. The app mockups take the app's own palette from .demo above instead. The brand
+   theme's paper, ink and hairline tokens still exist (the cloud site uses them), but nothing here reads them. */
+:root {
+  --s-canvas: #f9f9f9;
+  --s-tile: #eeeeee;
+  --s-card: #ffffff;
+  --s-ink: #1a1a1a;
+  --s-soft: #3d3d3d;
+  --s-muted: #7d7d7d;
+  --s-faint: #b8b8b8;
+  --s-line: #e4e4e4;
+  --s-btn: #1a1a1a;
+  --s-btn-hover: #383838;
+  --s-btn-fg: #f9f9f9;
+  --s-stage: #e6e6e6;
+  --s-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -10px rgb(0 0 0 / 0.12);
+  /* The demo's app window: contact, near and ambient shadow, plus a ring so the edge stays crisp */
+  --s-frame-shadow: 0 0 0 1px rgb(20 20 15 / 0.1), 0 1px 2px rgb(20 20 15 / 0.06), 0 6px 16px -4px rgb(20 20 15 / 0.1), 0 20px 44px -12px rgb(20 20 15 / 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --s-canvas: #111111;
+    --s-tile: #1c1c1c;
+    --s-card: #242424;
+    --s-ink: #ededed;
+    --s-soft: #cfcfcf;
+    --s-muted: #8d8d8d;
+    --s-faint: #4a4a4a;
+    --s-line: #2a2a2a;
+    --s-btn: #ededed;
+    --s-btn-hover: #d4d4d4;
+    --s-btn-fg: #111111;
+    --s-stage: #2c2c2c;
+    --s-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px -10px rgb(0 0 0 / 0.6);
+    --s-frame-shadow: 0 0 0 1px rgb(236 235 231 / 0.1), 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 16px -4px rgb(0 0 0 / 0.45), 0 24px 52px -12px rgb(0 0 0 / 0.6);
+  }
+}
+@layer base {
+  * { border-color: var(--s-line); }
+  html { background: var(--s-canvas); }
+  body {
+    background: var(--s-canvas);
+    color: var(--s-ink);
+    font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: normal;
+  }
+  a { text-decoration: none; }
+}
+
 /* The Sources list at the end of a blog post. remark-gfm builds the section and its heading from [^1]
    footnotes without a place in the source, so MDX doesn't hand them to mdx-components.tsx. The list and
    paragraphs inside are mapped as usual. */
 [data-footnotes] {
-  @apply mt-14 border-t pt-8 text-[14px];
-  & > h2 { @apply mb-4 text-[12px] leading-[1.3] font-medium tracking-[0.08em] text-ink-subtle uppercase; }
-  & [data-footnote-backref] { @apply ml-1 text-ink-faint no-underline hover:text-ink; }
-}
-
-/* The /v2 preview page: a quiet grey canvas, big centred type and rounded tiles, apart from the ruled-sheet
-   grammar the rest of the site uses. Its tokens live on .v2 so nothing else changes. The app mockups inside
-   it still take the app's own palette from .demo above. */
-.v2 {
-  --v-canvas: #f9f9f9;
-  --v-tile: #eeeeee;
-  --v-card: #ffffff;
-  --v-ink: #1a1a1a;
-  --v-soft: #3d3d3d;
-  --v-muted: #7d7d7d;
-  --v-faint: #b8b8b8;
-  --v-line: #e4e4e4;
-  --v-btn: #1a1a1a;
-  --v-btn-hover: #383838;
-  --v-btn-fg: #f9f9f9;
-  --v-stage: #e6e6e6;
-  --v-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -10px rgb(0 0 0 / 0.12);
-  background: var(--v-canvas);
-  color: var(--v-ink);
-  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  font-feature-settings: normal;
-}
-@media (prefers-color-scheme: dark) {
-  .v2 {
-    --v-canvas: #111111;
-    --v-tile: #1c1c1c;
-    --v-card: #242424;
-    --v-ink: #ededed;
-    --v-soft: #cfcfcf;
-    --v-muted: #8d8d8d;
-    --v-faint: #4a4a4a;
-    --v-line: #2a2a2a;
-    --v-btn: #ededed;
-    --v-btn-hover: #d4d4d4;
-    --v-btn-fg: #111111;
-    --v-stage: #2c2c2c;
-    --v-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px -10px rgb(0 0 0 / 0.6);
-  }
-}
-html:has(.v2), html:has(.v2) body { background: #f9f9f9; }
-@media (prefers-color-scheme: dark) { html:has(.v2), html:has(.v2) body { background: #111111; } }
-@layer base {
-  .v2 a { text-decoration: none; }
+  margin-top: 3.5rem;
+  border-top: 1px solid var(--s-line);
+  padding-top: 2rem;
+  font-size: 14px;
+  color: var(--s-muted);
+  & > h2 { margin-bottom: 1rem; font-size: 12px; line-height: 1.3; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--s-muted); }
+  & [data-footnote-backref] { margin-left: 0.25rem; color: var(--s-faint); &:hover { color: var(--s-ink); } }
 }
 
 /* The dotted ground under the closing call to action */
-.v2-dots { background-image: radial-gradient(var(--v-faint) 1px, transparent 1.3px); background-size: 28px 28px; background-position: 14px 14px; }
+.site-dots { background-image: radial-gradient(var(--s-faint) 1px, transparent 1.3px); background-size: 28px 28px; background-position: 14px 14px; }
 
 @media (prefers-reduced-motion: no-preference) {
   /* The hero's mark builds itself: each square grows in from its own centre, a strong ease-out with no overshoot */
-  .v2-assemble { transform-box: fill-box; transform-origin: center; animation: v2-assemble 320ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .site-assemble { transform-box: fill-box; transform-origin: center; animation: site-assemble 320ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
 
   /* The rest of the hero follows it: each headline line rises a little as its blur clears, everything else fades in */
-  .v2-rise { animation: v2-rise 650ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
-  .v2-fade { animation: v2-fade 500ms ease-out backwards; }
+  .site-rise { animation: site-rise 650ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .site-fade { animation: site-fade 500ms ease-out backwards; }
 
   /* The example prompts drift sideways; the list is rendered twice so -50% lands on the same frame */
-  .v2-marquee { animation: v2-marquee 70s linear infinite; }
-  .v2-marquee:hover, .v2-marquee:focus-within { animation-play-state: paused; }
+  .site-marquee { animation: site-marquee 70s linear infinite; }
+  .site-marquee:hover, .site-marquee:focus-within { animation-play-state: paused; }
 
   /* The statement, where the browser supports scroll timelines: its cards drift past at their own depth, the second
      sentence inks in a word at a time as it nears the middle, then the first drifts up and fades as it leaves */
   @supports (animation-timeline: view()) {
-    .v2-float { animation: v2-float linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
-    .v2-ink { animation: v2-ink linear both; animation-timeline: view(); animation-range: cover calc(24% + var(--i) * 2%) cover calc(32% + var(--i) * 2%); }
-    .v2-away { animation: v2-away linear both; animation-timeline: view(); animation-range: cover 56% cover 80%; }
+    .site-float { animation: site-float linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    .site-ink { animation: site-ink linear both; animation-timeline: view(); animation-range: cover calc(24% + var(--i) * 2%) cover calc(32% + var(--i) * 2%); }
+    .site-away { animation: site-away linear both; animation-timeline: view(); animation-range: cover 56% cover 80%; }
   }
 }
-@keyframes v2-marquee { to { transform: translateX(-50%); } }
-@keyframes v2-assemble { from { opacity: 0; transform: scale(0.35); } }
-@keyframes v2-rise { from { opacity: 0; translate: 0 8px; filter: blur(4px); } }
-@keyframes v2-fade { from { opacity: 0; } }
-@keyframes v2-float {
-  from { translate: 0 var(--v-dy, 140px); rotate: var(--v-r0, 0deg); }
-  to { translate: 0 calc(var(--v-dy, 140px) * -1); rotate: var(--v-r1, 0deg); }
+@keyframes site-marquee { to { transform: translateX(-50%); } }
+@keyframes site-assemble { from { opacity: 0; transform: scale(0.35); } }
+@keyframes site-rise { from { opacity: 0; translate: 0 8px; filter: blur(4px); } }
+@keyframes site-fade { from { opacity: 0; } }
+@keyframes site-float {
+  from { translate: 0 var(--s-dy, 140px); rotate: var(--s-r0, 0deg); }
+  to { translate: 0 calc(var(--s-dy, 140px) * -1); rotate: var(--s-r1, 0deg); }
 }
-@keyframes v2-ink { from { color: var(--v-faint); } }
-@keyframes v2-away { to { opacity: 0; translate: 0 -0.4em; filter: blur(3px); } }
+@keyframes site-ink { from { color: var(--s-faint); } }
+@keyframes site-away { to { opacity: 0; translate: 0 -0.4em; filter: blur(3px); } }

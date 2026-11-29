@@ -197,7 +197,7 @@ export function Showcase() {
               aria-label={t.lead.replace(/\.$/, '')}
               aria-current={i === index}
               onClick={() => go(i)}
-              className={`relative h-2 rounded-full transition-[width,background-color] duration-300 after:absolute after:-inset-x-1 after:-inset-y-4 after:content-[''] ${i === index ? 'w-7 bg-(--v-ink)' : 'w-2 bg-(--v-muted)/60 hover:bg-(--v-muted)'} ${focusRing}`}
+              className={`relative h-2 rounded-full transition-[width,background-color] duration-300 after:absolute after:-inset-x-1 after:-inset-y-4 after:content-[''] ${i === index ? 'w-7 bg-(--s-ink)' : 'w-2 bg-(--s-muted)/60 hover:bg-(--s-muted)'} ${focusRing}`}
             />
           ))}
         </div>
@@ -205,7 +205,7 @@ export function Showcase() {
           type="button"
           onClick={() => setChoice(!playing)}
           aria-label={playing ? 'Pause' : 'Play'}
-          className={`grid size-10 place-items-center rounded-full bg-(--v-tile) text-(--v-ink) transition-colors hover:bg-(--v-line) ${focusRing}`}
+          className={`grid size-10 place-items-center rounded-full bg-(--s-tile) text-(--s-ink) transition-colors hover:bg-(--s-line) ${focusRing}`}
         >
           {playing ? (
             <svg viewBox="0 0 16 16" className="size-3.5 fill-current" aria-hidden>
@@ -230,9 +230,9 @@ export function Showcase() {
       >
         {tiles.map((t) => (
           <figure key={t.lead} className="w-[min(82vw,360px)] shrink-0 snap-start">
-            <div className="grid aspect-square place-items-center rounded-[15px] bg-(--v-tile) p-6">{t.art}</div>
+            <div className="grid aspect-square place-items-center rounded-[15px] bg-(--s-tile) p-6">{t.art}</div>
             <figcaption className="mt-4 text-[16px] leading-[1.45] font-medium sm:text-[17px]">
-              <span className="text-(--v-ink)">{t.lead}</span> <span className="text-(--v-muted)">{t.body}</span>
+              <span className="text-(--s-ink)">{t.lead}</span> <span className="text-(--s-muted)">{t.body}</span>
             </figcaption>
           </figure>
         ))}

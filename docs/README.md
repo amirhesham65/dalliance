@@ -23,7 +23,7 @@ Dalliance is an Electron app. You write a notebook cell in plain language, an ag
 | Running tests or writing new ones | [testing.md](testing.md) |
 | Setup, commands, conventions | [development.md](development.md) |
 | Building the .dmg and publishing a release | [releasing.md](releasing.md) |
-| dalliance.io, its blog and the shared web brand | [website.md](website.md) |
+| dalliance.io, its blog, and the brand package both websites start from | [website.md](website.md) |
 | The internal admin app and its product metrics | [admin.md](admin.md) |
 | Adding a tool, a setting, an IPC call, a pane, a Convex function | [recipes.md](recipes.md) |
 
@@ -39,7 +39,7 @@ apps/cloud/           cloud.dalliance.io, Next.js 16, @dalliance/cloud: sign-in,
 apps/admin/           the internal metrics dashboard, Next.js 16, @dalliance/admin: runs locally, never deployed
 packages/backend/     the Convex backend, @dalliance/backend: Better Auth with email sign-in links, Polar billing, the usage ledger
 packages/shared/      types and pure functions every side imports, @dalliance/shared, including the Cloud contract and the admin app's metrics
-packages/brand/       the web brand dalliance.io and the cloud site share, @dalliance/brand
+packages/brand/       the web brand: the cloud site's look, and Tailwind and the mark for dalliance.io, @dalliance/brand
 patches/              pnpm patches, applied through patchedDependencies in pnpm-workspace.yaml
 .github/              CI on every pull request, the release build on version tags, Dependabot, CODEOWNERS
 docs/                 you are here

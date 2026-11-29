@@ -3,12 +3,13 @@ import type { CSSProperties, ReactNode } from 'react'
 import { MARK_SQUARES } from '@dalliance/brand/mark'
 import { CoverImage } from '../CoverImage'
 import { formatDate, type Post } from '@/lib/blog'
+import { faqs } from '@/lib/faqs'
 import { site } from '@/lib/site'
-import { ClaudeLogo, GeminiLogo, MoreMakers, MoreMakersChip, OpenAILogo } from './ModelLogos'
-import { BigMark, Download, band, h1, h2, serif, wrap } from './parts'
+import { ClaudeLogo, GeminiLogo, MoreMakers, MoreMakersChip, OpenAILogo } from '../site/ModelLogos'
+import { BigMark, Download, band, eyebrow, h1, h2, serif, wrap } from '../site/ui'
 
 const card = 'demo rounded-xl bg-(--a-bg) text-(--a-fg) shadow-(--a-shadow) font-sans'
-const lede = 'mx-auto mt-4 max-w-[52ch] text-[17px] leading-[1.5] text-pretty text-(--v-muted)'
+const lede = 'mx-auto mt-4 max-w-[52ch] text-[17px] leading-[1.5] text-pretty text-(--s-muted)'
 
 // Every privacy line reads this one switch, so the page never claims zero data retention while the cloud site has it off
 const zdr = site.zeroDataRetention
@@ -57,14 +58,14 @@ export function TrustStrip() {
   return (
     <ul aria-label="What you can count on" className="mt-10 grid gap-8 sm:mt-14 sm:grid-cols-3 sm:gap-10">
       {trust.map((t) => (
-        <li key={t.title} className="border-t border-(--v-ink)/15 pt-5">
-          <h2 className="flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.01em] text-(--v-ink)">
+        <li key={t.title} className="border-t border-(--s-ink)/15 pt-5">
+          <h2 className="flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.01em] text-(--s-ink)">
             <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               {icons[t.icon]}
             </svg>
             {t.title}
           </h2>
-          <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-pretty text-(--v-soft)">{t.body}</p>
+          <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-pretty text-(--s-soft)">{t.body}</p>
         </li>
       ))}
     </ul>
@@ -110,7 +111,7 @@ const KEPT = 'Dalliance keeps every answer next to the code that produced it.'
 /**
  * The statement, acted out as the page scrolls: the second sentence inks in word by word as it reaches the middle,
  * then the first drifts up and fades, the way a chat scrolls away. Research things float around it at three depths.
- * Without scroll timelines or with reduced motion it's a still sentence, the first half muted. See .v2-ink, .v2-away
+ * Without scroll timelines or with reduced motion it's a still sentence, the first half muted. See .site-ink, .site-away
  *
  * The section clips with overflow-clip, never overflow-hidden: hidden makes it a scroll container, and view()
  * timelines then follow that container, which never scrolls, so nothing would move.
@@ -128,8 +129,8 @@ export function Statement() {
             style={{ '--x': `min(${f.x}, calc(100% - 250px))`, '--y': f.y, '--mx': `min(${f.m?.[0] ?? f.x}, calc(100% - 250px))`, '--my': f.m?.[1] ?? f.y } as CSSProperties}
           >
             <div
-              className="v2-float origin-center"
-              style={{ scale: d.scale, opacity: d.opacity, rotate: `${f.r0}deg`, '--v-dy': `${d.dy}px`, '--v-r0': `${f.r0}deg`, '--v-r1': `${f.r1}deg` } as CSSProperties}
+              className="site-float origin-center"
+              style={{ scale: d.scale, opacity: d.opacity, rotate: `${f.r0}deg`, '--s-dy': `${d.dy}px`, '--s-r0': `${f.r0}deg`, '--s-r1': `${f.r1}deg` } as CSSProperties}
             >
               {f.node}
             </div>
@@ -138,10 +139,10 @@ export function Statement() {
       })}
       <div className={`${wrap} relative z-10 flex flex-col items-center text-center`}>
         <p className={`${serif} max-w-[760px] text-[30px] leading-[1.25] tracking-[-0.015em] text-balance sm:text-[44px]`}>
-          <span className="v2-away block text-(--v-muted)">{AWAY}</span>
-          <span className="mt-1 block text-(--v-ink)">
+          <span className="site-away block text-(--s-muted)">{AWAY}</span>
+          <span className="mt-1 block text-(--s-ink)">
             {KEPT.split(' ').map((w, i) => (
-              <span key={i} className="v2-ink" style={{ '--i': i } as CSSProperties}>
+              <span key={i} className="site-ink" style={{ '--i': i } as CSSProperties}>
                 {w}{' '}
               </span>
             ))}
@@ -228,11 +229,11 @@ function MiniAssumption() {
 
 function Tile({ title, note, className = '', children }: { title: string; note?: string; className?: string; children: ReactNode }) {
   return (
-    <div className={`relative flex min-h-[380px] flex-col overflow-hidden rounded-[15px] bg-(--v-tile) sm:min-h-[440px] ${className}`}>
+    <div className={`relative flex min-h-[380px] flex-col overflow-hidden rounded-[15px] bg-(--s-tile) sm:min-h-[440px] ${className}`}>
       <div className="grid flex-1 place-items-center p-6 sm:p-10">{children}</div>
       <div className="px-6 pb-6 sm:px-8 sm:pb-8">
-        <p className="text-[18px] font-medium text-(--v-ink)">{title}</p>
-        {note && <p className="mt-1 max-w-[46ch] text-[15px] leading-[1.5] text-(--v-muted)">{note}</p>}
+        <p className="text-[18px] font-medium text-(--s-ink)">{title}</p>
+        {note && <p className="mt-1 max-w-[46ch] text-[15px] leading-[1.5] text-(--s-muted)">{note}</p>}
       </div>
     </div>
   )
@@ -456,7 +457,7 @@ export function Privacy() {
           </p>
         </div>
 
-        <div className="mt-14 rounded-[30px] bg-(--v-tile) px-5 py-12 sm:mt-20 sm:px-12 sm:py-20">
+        <div className="mt-14 rounded-[30px] bg-(--s-tile) px-5 py-12 sm:mt-20 sm:px-12 sm:py-20">
           <div className="mx-auto flex max-w-[960px] flex-col items-center lg:flex-row">
             <div className={`${card} w-full max-w-[320px] p-5 text-[13px]`}>
               <p className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-(--a-faint) uppercase">
@@ -484,19 +485,19 @@ export function Privacy() {
 
             {/* The one thing that crosses: a dashed line with its label riding on it */}
             <div className="relative flex h-24 w-full items-center justify-center lg:h-auto lg:flex-1 lg:self-stretch">
-              <span className="absolute inset-y-0 left-1/2 border-l border-dashed border-(--v-faint) lg:inset-x-0 lg:inset-y-auto lg:top-1/2 lg:left-0 lg:border-t lg:border-l-0" aria-hidden />
-              <svg viewBox="0 0 10 10" className="absolute bottom-0 left-1/2 size-2.5 -translate-x-1/2 rotate-90 text-(--v-faint) lg:top-1/2 lg:right-0 lg:bottom-auto lg:left-auto lg:translate-x-0 lg:-translate-y-1/2 lg:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+              <span className="absolute inset-y-0 left-1/2 border-l border-dashed border-(--s-faint) lg:inset-x-0 lg:inset-y-auto lg:top-1/2 lg:left-0 lg:border-t lg:border-l-0" aria-hidden />
+              <svg viewBox="0 0 10 10" className="absolute bottom-0 left-1/2 size-2.5 -translate-x-1/2 rotate-90 text-(--s-faint) lg:top-1/2 lg:right-0 lg:bottom-auto lg:left-auto lg:translate-x-0 lg:-translate-y-1/2 lg:rotate-0" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
                 <path d="M3 1.5L7 5L3 8.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span className="relative rounded-full bg-(--v-card) px-4 py-2 text-[13px] font-medium whitespace-nowrap text-(--v-ink) shadow-(--v-card-shadow)">
+              <span className="relative rounded-full bg-(--s-card) px-4 py-2 text-[13px] font-medium whitespace-nowrap text-(--s-ink) shadow-(--s-card-shadow)">
                 Your question + what it reads
               </span>
             </div>
 
             {/* Dalliance Cloud wraps the model: every call passes through it, and that's where zero data retention is set */}
-            <div className={`demo w-full max-w-[340px] rounded-[22px] border p-2.5 ${zdr ? 'border-(--a-go)/35 bg-(--a-go)/[0.07]' : 'border-(--v-line) bg-(--v-canvas)/70'}`}>
+            <div className={`demo w-full max-w-[340px] rounded-[22px] border p-2.5 ${zdr ? 'border-(--a-go)/35 bg-(--a-go)/[0.07]' : 'border-(--s-line) bg-(--s-canvas)/70'}`}>
               <div className="flex items-center justify-between gap-3 px-2.5 pt-1.5 pb-3">
-                <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-(--v-ink) uppercase">
+                <span className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-(--s-ink) uppercase">
                   <BigMark className="h-3.5" />
                   Dalliance Cloud
                 </span>
@@ -535,7 +536,7 @@ export function Privacy() {
           </div>
         </div>
 
-        <p className="mt-8 text-center text-[14px] text-(--v-muted)">Dalliance never stores your prompts or answers.</p>
+        <p className="mt-8 text-center text-[14px] text-(--s-muted)">Dalliance never stores your prompts or answers.</p>
       </div>
     </section>
   )
@@ -574,19 +575,19 @@ export function Prompts() {
         <h2 id="prompts" className={h2}>
           Start from your question.
         </h2>
-        <a href="#demo" className="shrink-0 text-[16px] font-medium text-(--v-muted) transition-colors hover:text-(--v-ink)">
+        <a href="#demo" className="shrink-0 text-[16px] font-medium text-(--s-muted) transition-colors hover:text-(--s-ink)">
           Try the demo
         </a>
       </div>
       <div className="mt-14 overflow-hidden">
-        <ul className="v2-marquee flex w-max gap-5 pl-5">
+        <ul className="site-marquee flex w-max gap-5 pl-5">
           {[...prompts, ...prompts].map(([field, text, art], i) => (
             <li key={i} aria-hidden={i >= prompts.length} className="w-[260px] shrink-0 sm:w-[300px]">
-              <div className="grid h-[190px] place-items-center rounded-[30px] bg-(--v-tile) px-8 sm:h-[210px]">
+              <div className="grid h-[190px] place-items-center rounded-[30px] bg-(--s-tile) px-8 sm:h-[210px]">
                 <PromptArt art={art} />
               </div>
-              <p className="mt-4 px-2 text-[12px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">{field}</p>
-              <p className="mt-1 px-2 text-[15px] font-medium text-(--v-ink)">{text}</p>
+              <p className="mt-4 px-2 text-[12px] font-semibold tracking-[0.06em] text-(--s-muted) uppercase">{field}</p>
+              <p className="mt-1 px-2 text-[15px] font-medium text-(--s-ink)">{text}</p>
             </li>
           ))}
         </ul>
@@ -662,9 +663,9 @@ export function Versus() {
           <h2 id="versus-h" className={h1}>
             Coding agents write software.
             <br />
-            <span className="text-(--v-muted)">Dalliance answers questions.</span>
+            <span className="text-(--s-muted)">Dalliance answers questions.</span>
           </h2>
-          <p className="mt-5 max-w-[58ch] text-[17px] leading-[1.5] text-(--v-muted)">
+          <p className="mt-5 max-w-[58ch] text-[17px] leading-[1.5] text-(--s-muted)">
             Claude Code and Codex are brilliant for building apps. Dalliance brings the same models to your data, with no terminal, no code to review and results you can reproduce.
           </p>
         </div>
@@ -673,7 +674,7 @@ export function Versus() {
           {/* Column heads, from sm up. On a phone each row stacks and names its own columns */}
           <div className="hidden grid-cols-[1fr_1.4fr_1.6fr] gap-6 pb-4 text-[13px] font-semibold tracking-[0.06em] uppercase sm:grid">
             <span />
-            <span className="flex items-center gap-4 text-(--v-muted)">
+            <span className="flex items-center gap-4 text-(--s-muted)">
               <span className="flex items-center gap-1.5">
                 <ClaudeLogo mono className="size-4" />
                 Claude Code
@@ -683,16 +684,16 @@ export function Versus() {
                 Codex
               </span>
             </span>
-            <span className="flex items-center gap-2 text-(--v-ink)">
+            <span className="flex items-center gap-2 text-(--s-ink)">
               <BigMark className="h-3.5" />
               Dalliance
             </span>
           </div>
-          <dl className="border-b border-(--v-line)">
+          <dl className="border-b border-(--s-line)">
             {versus.map(([label, them, us]) => (
-              <div key={label} className="grid gap-x-6 gap-y-2 border-t border-(--v-line) py-6 sm:grid-cols-[1fr_1.4fr_1.6fr] sm:items-baseline">
-                <dt className="text-[14px] font-medium text-(--v-muted)">{label}</dt>
-                <dd className="text-[16px] leading-[1.5] text-(--v-muted)">
+              <div key={label} className="grid gap-x-6 gap-y-2 border-t border-(--s-line) py-6 sm:grid-cols-[1fr_1.4fr_1.6fr] sm:items-baseline">
+                <dt className="text-[14px] font-medium text-(--s-muted)">{label}</dt>
+                <dd className="text-[16px] leading-[1.5] text-(--s-muted)">
                   <span className="sr-only">Claude Code and Codex: </span>
                   <span className="mr-2 inline-flex translate-y-[2px] items-center gap-1 sm:hidden" aria-hidden>
                     <ClaudeLogo mono className="size-3.5" />
@@ -700,7 +701,7 @@ export function Versus() {
                   </span>
                   {them}
                 </dd>
-                <dd className="text-[17px] leading-[1.5] font-medium text-(--v-ink)">
+                <dd className="text-[17px] leading-[1.5] font-medium text-(--s-ink)">
                   <span className="sr-only">Dalliance: </span>
                   <span className="mr-2 inline-flex translate-y-[1px] sm:hidden" aria-hidden>
                     <BigMark className="h-3.5" />
@@ -724,20 +725,20 @@ export function Pricing() {
     <section id="pricing" aria-labelledby="pricing-h" className={`${band} scroll-mt-16`}>
       <div className={`${wrap} grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:gap-20`}>
         <div>
-          <p className="text-[13px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase">Pricing</p>
+          <p className={eyebrow}>Pricing</p>
           <h2 id="pricing-h" className={`${h1} mt-5`}>
             $19.99 a month.
             <br />
-            <span className="text-(--v-muted)">Everything included.</span>
+            <span className="text-(--s-muted)">Everything included.</span>
           </h2>
-          <p className="mt-6 max-w-[42ch] text-[17px] leading-[1.5] text-(--v-muted)">Download the app, sign in with your email and subscribe when you&apos;re ready.</p>
+          <p className="mt-6 max-w-[42ch] text-[17px] leading-[1.5] text-(--s-muted)">Download the app, sign in with your email and subscribe when you&apos;re ready.</p>
           <div className="mt-9">
-            <Download from="v2-pricing" large />
+            <Download from="pricing" large />
           </div>
-          <p className="mt-5 text-[13px] text-(--v-muted)">Prices in US dollars. Saved cells always rerun, even when a month&apos;s credits run out.</p>
+          <p className="mt-5 text-[13px] text-(--s-muted)">Prices in US dollars. Saved cells always rerun, even when a month&apos;s credits run out.</p>
         </div>
 
-        <ul className="self-center border-b border-(--v-line)">
+        <ul className="self-center border-b border-(--s-line)">
           <PriceRow detail="All included. No account to set up with each company.">
             <span className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <span className="flex items-center gap-2">
@@ -760,7 +761,7 @@ export function Pricing() {
             detail={
               <>
                 Email{' '}
-                <a href={`mailto:${site.supportEmail}`} className="text-(--v-ink) underline underline-offset-4 hover:no-underline">
+                <a href={`mailto:${site.supportEmail}`} className="text-(--s-ink) underline underline-offset-4 hover:no-underline">
                   {site.supportEmail}
                 </a>{' '}
                 and a person replies.
@@ -778,50 +779,14 @@ export function Pricing() {
 
 function PriceRow({ detail, children }: { detail: ReactNode; children: ReactNode }) {
   return (
-    <li className="border-t border-(--v-line) py-7">
-      <div className="text-[19px] font-semibold tracking-[-0.01em] text-(--v-ink)">{children}</div>
-      <p className="mt-1.5 text-[15px] leading-[1.5] text-(--v-muted)">{detail}</p>
+    <li className="border-t border-(--s-line) py-7">
+      <div className="text-[19px] font-semibold tracking-[-0.01em] text-(--s-ink)">{children}</div>
+      <p className="mt-1.5 text-[15px] leading-[1.5] text-(--s-muted)">{detail}</p>
     </li>
   )
 }
 
 /* ------------------------------------------------------------------ FAQ */
-
-const faqs: [string, ReactNode][] = [
-  [
-    'Do I need to know how to code?',
-    'No. You describe each step in plain English, and Dalliance writes the Python, runs it and shows you the answer, the table and the chart. The code is always there if you or a colleague want to read it, but you never have to.',
-  ],
-  [
-    'Will my results change if the AI changes?',
-    'No. Once a cell works, its code is saved in the notebook, and rerunning the cell runs that code with no AI involved. The AI is only asked again when you change the question or correct one of its assumptions.',
-  ],
-  [
-    'How do I know the analysis is right?',
-    'It runs and fixes its own code before anything reaches your notebook, asks you when a guess would change the result, and underlines every assumption in its answer. Verify then reruns the whole notebook from a clean start and tells you what changed. You still own the conclusions. It is a careful assistant, not a statistician.',
-  ],
-  [
-    'Can a statistician or reviewer check my work?',
-    'Yes. Notebooks are ordinary Jupyter files. They hold the code that ran, every result, the package versions and a fingerprint of each data file, so anyone with Jupyter can open and rerun them.',
-  ],
-  [
-    'Where does my data go?',
-    `Your data files, notebooks and Python stay on your Mac. With each prompt the assistant sends your question and what it reads: column names, up to 15 rows of any table it prints, the charts it draws and any file it opens. These go through Dalliance Cloud to the model's provider${zdr ? ' with zero data retention, so the provider keeps nothing' : ''}. Dalliance records the model and the cost of each call, never the prompt or the answer.`,
-  ],
-  [
-    'Can I use it with patient data?',
-    `Use de-identified data. Dalliance has no HIPAA business associate agreement today, so identifiable health information shouldn't be in the tables or files the assistant reads. If your institution needs a data processing agreement, email ${site.supportEmail} first.`,
-  ],
-  [
-    'What do I need to run it?',
-    "A Mac with Python 3.9 or newer, and a Dalliance account. On first launch Dalliance finds your Python and installs pandas, NumPy, SciPy, statsmodels, matplotlib and seaborn into a private environment, so it doesn't touch anything else on your Mac.",
-  ],
-  [
-    'What does it cost?',
-    'Pro is $19.99 a month and includes 1,000 credits every month. You can turn on a cost display that shows the credits each cell used. Cancel any time from the app.',
-  ],
-  ['Can I edit the code it writes?', 'Yes. Every cell has its code a click away. Edit it and your version stays. The assistant only rewrites a cell when you change the question or correct an assumption.'],
-]
 
 export function Faq() {
   return (
@@ -830,16 +795,16 @@ export function Faq() {
         <h2 id="faq-h" className={h1}>
           Questions
         </h2>
-        <div className="border-t border-(--v-line)">
+        <div className="border-t border-(--s-line)">
           {faqs.map(([q, a]) => (
-            <details key={q} className="group border-b border-(--v-line)">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-7 text-[18px] font-medium text-(--v-ink) sm:text-[20px] [&::-webkit-details-marker]:hidden">
+            <details key={q} className="group border-b border-(--s-line)">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-7 text-[18px] font-medium text-(--s-ink) sm:text-[20px] [&::-webkit-details-marker]:hidden">
                 {q}
-                <svg viewBox="0 0 16 16" className="size-4 shrink-0 stroke-(--v-muted) transition-transform duration-200 group-open:rotate-45" strokeWidth="1.5" aria-hidden>
+                <svg viewBox="0 0 16 16" className="size-4 shrink-0 stroke-(--s-muted) transition-transform duration-200 group-open:rotate-45" strokeWidth="1.5" aria-hidden>
                   <path d="M8 2v12M2 8h12" />
                 </svg>
               </summary>
-              <p className="-mt-2 max-w-[62ch] pb-7 text-[16px] leading-[1.65] text-(--v-muted)">{a}</p>
+              <p className="-mt-2 max-w-[62ch] pb-7 text-[16px] leading-[1.65] text-(--s-muted)">{a}</p>
             </details>
           ))}
         </div>
@@ -859,7 +824,7 @@ export function Articles({ posts }: { posts: Post[] }) {
           <h2 id="articles" className={h2}>
             From the blog.
           </h2>
-          <Link href="/blog" className="text-[16px] font-medium text-(--v-muted) transition-colors hover:text-(--v-ink)">
+          <Link href="/blog" className="text-[16px] font-medium text-(--s-muted) transition-colors hover:text-(--s-ink)">
             See all
           </Link>
         </div>
@@ -867,20 +832,20 @@ export function Articles({ posts }: { posts: Post[] }) {
           {posts.map((p) => (
             <li key={p.slug}>
               <Link href={`/blog/${p.slug}`} className="group block">
-                <div className="aspect-[16/10] overflow-hidden rounded-[15px] bg-(--v-tile)">
+                <div className="aspect-[16/10] overflow-hidden rounded-[15px] bg-(--s-tile)">
                   {p.cover ? (
                     <CoverImage cover={p.cover} sizes="(min-width: 1000px) 400px, 92vw" eager={false} className="block size-full object-cover transition-transform duration-500 group-hover:scale-[1.02] [&_img]:size-full [&_img]:object-cover" />
                   ) : (
-                    <div className="grid size-full place-items-center text-(--v-faint)">
+                    <div className="grid size-full place-items-center text-(--s-faint)">
                       <BigMark className="h-10" />
                     </div>
                   )}
                 </div>
-                <p className="mt-4 flex gap-3 text-[13px] font-medium text-(--v-muted)">
-                  <span className="rounded-full bg-(--v-tile) px-2.5 py-0.5">Blog</span>
+                <p className="mt-4 flex gap-3 text-[13px] font-medium text-(--s-muted)">
+                  <span className="rounded-full bg-(--s-tile) px-2.5 py-0.5">Blog</span>
                   <time dateTime={p.date}>{formatDate(p.date)}</time>
                 </p>
-                <h3 className={`${serif} mt-2 text-[23px] leading-[1.25] tracking-[-0.01em] text-balance text-(--v-ink)`}>{p.title}</h3>
+                <h3 className={`${serif} mt-2 text-[23px] leading-[1.25] tracking-[-0.01em] text-balance text-(--s-ink)`}>{p.title}</h3>
               </Link>
             </li>
           ))}
@@ -902,9 +867,9 @@ function DotMark({ className = '', scale = 4 }: { className?: string; scale?: nu
     <svg viewBox={`-1 -1 ${6 * scale + 1} ${7 * scale + 1}`} className={`block ${className}`} aria-hidden>
       {cells.map(([x, y, cross]) =>
         cross ? (
-          <path key={`${x}-${y}`} d={`M${x - 0.22} ${y}H${x + 0.22}M${x} ${y - 0.22}V${y + 0.22}`} className="stroke-(--v-muted)" strokeWidth="0.09" />
+          <path key={`${x}-${y}`} d={`M${x - 0.22} ${y}H${x + 0.22}M${x} ${y - 0.22}V${y + 0.22}`} className="stroke-(--s-muted)" strokeWidth="0.09" />
         ) : (
-          <circle key={`${x}-${y}`} cx={x} cy={y} r="0.13" className="fill-(--v-ink)" />
+          <circle key={`${x}-${y}`} cx={x} cy={y} r="0.13" className="fill-(--s-ink)" />
         ),
       )}
     </svg>
@@ -914,61 +879,19 @@ function DotMark({ className = '', scale = 4 }: { className?: string; scale?: nu
 export function Closing() {
   return (
     <section aria-labelledby="closing" className="p-4 sm:p-8">
-      <div className="v2-dots relative overflow-hidden rounded-[30px] bg-(--v-tile)">
+      <div className="site-dots relative overflow-hidden rounded-[30px] bg-(--s-tile)">
         <DotMark className="absolute bottom-0 left-[3%] h-[62%] max-lg:opacity-40 max-sm:hidden" scale={4} />
         <DotMark className="absolute right-[18%] bottom-0 h-[24%] max-sm:hidden" scale={2} />
         <div className="relative flex min-h-[420px] flex-col items-center justify-center px-6 py-20 text-center sm:min-h-[520px]">
-          <h2 id="closing" className={`${serif} max-w-[16ch] text-[40px] leading-[1.08] tracking-[-0.03em] text-balance text-(--v-ink) sm:text-[56px]`}>
+          <h2 id="closing" className={`${serif} max-w-[16ch] text-[40px] leading-[1.08] tracking-[-0.03em] text-balance text-(--s-ink) sm:text-[56px]`}>
             Ask the question. Keep the proof.
           </h2>
           <div className="mt-8">
-            <Download from="v2-end" large />
+            <Download from="end" large />
           </div>
-          <p className="mt-4 text-[13px] text-(--v-muted)">For Mac, with Python 3.9 or newer.</p>
+          <p className="mt-4 text-[13px] text-(--s-muted)">For Mac, with Python 3.9 or newer.</p>
         </div>
       </div>
     </section>
-  )
-}
-
-/* ------------------------------------------------------------------ Footer */
-
-export function Footer() {
-  const groups: [string, [string, string, boolean?][]][] = [
-    ['Product', [['How it works', '#how'], ['Reproducibility', '#reproducible'], ['Privacy', '#privacy'], ['Pricing', '#pricing'], ['FAQ', '#faq'], ['Download for Mac', '/download?from=v2-footer']]],
-    ['Resources', [['Blog', '/blog'], ['RSS feed', '/blog/rss.xml'], ['Releases', 'https://github.com/amirhesham65/dalliance-releases/releases', true]]],
-    ['Information', [['Support', `mailto:${site.supportEmail}`], ['Privacy policy', '/privacy'], ['Current site', '/']]],
-  ]
-  return (
-    <footer className="overflow-hidden px-6 pt-16 sm:px-8 sm:pt-24">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-3 lg:grid-cols-[repeat(3,1fr)_1.2fr]">
-        {groups.map(([title, links]) => (
-          <nav key={title} aria-label={title}>
-            <h2 className="text-[18px] font-medium text-(--v-ink)">{title}</h2>
-            <ul className="mt-5 space-y-3.5 text-[16px] text-(--v-muted)">
-              {links.map(([label, href, external]) => (
-                <li key={label}>
-                  <a href={href} className="transition-colors hover:text-(--v-ink)" {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ))}
-        <div className="col-span-2 text-[16px] leading-[1.6] text-(--v-muted) sm:col-span-1">
-          <p>
-            Designed and built by <span className="text-(--v-ink)">{site.author}</span>
-          </p>
-          <p className="mt-4">© 2026</p>
-        </div>
-      </div>
-      <p
-        aria-hidden
-        className={`pointer-events-none mt-20 -mb-[0.24em] text-center ${serif} text-[23vw] leading-[0.9] tracking-[-0.04em] text-(--v-tile) select-none`}
-      >
-        dalliance
-      </p>
-    </footer>
   )
 }

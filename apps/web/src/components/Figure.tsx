@@ -1,7 +1,7 @@
 import { getImageProps, type StaticImageData } from 'next/image'
 
 /**
- * A screenshot in a blog post, framed like the reel's. Pass `dark` too and a dark page shows the dark
+ * A screenshot in a blog post, in a rounded frame. Pass `dark` too and a dark page shows the dark
  * capture; the browser fetches only the one it shows. Import the files at the top of the post:
  *
  *   import answer from '@/assets/shots/answer-light.png'
@@ -15,9 +15,9 @@ export function Figure({ src, dark, alt, caption }: { src: StaticImageData; dark
     <figure className="mt-8 first:mt-0">
       <picture>
         {darkSrcSet && <source media="(prefers-color-scheme: dark)" srcSet={darkSrcSet} sizes={common.sizes} />}
-        <img {...props} alt={alt} loading="lazy" decoding="async" className="block h-auto w-full rounded-lg shadow-frame" />
+        <img {...props} alt={alt} loading="lazy" decoding="async" className="block h-auto w-full rounded-xl ring-1 ring-(--s-line)" />
       </picture>
-      {caption && <figcaption className="mt-3 text-[13px] text-ink-subtle">{caption}</figcaption>}
+      {caption && <figcaption className="mt-3 text-[13px] text-(--s-muted)">{caption}</figcaption>}
     </figure>
   )
 }

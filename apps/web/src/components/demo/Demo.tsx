@@ -190,11 +190,11 @@ export function Demo() {
 
   return (
     <div className="demo">
-      <div className="flex items-baseline justify-between gap-4 pb-3 text-[13px] text-ink-subtle">
+      <div className="flex items-baseline justify-between gap-4 pb-3 text-[13px] text-(--s-muted)">
         <p>
-          <span className="font-medium text-ink">Try it.</span> Click an underlined guess to change it, open the code, or run a suggested prompt.
+          <span className="font-medium text-(--s-ink)">Try it.</span> Click an underlined guess to change it, open the code, or run a suggested prompt.
         </p>
-        <button type="button" onClick={reset} className="shrink-0 cursor-pointer text-ink-subtle underline decoration-ink-faint underline-offset-2 hover:text-ink hover:decoration-current">
+        <button type="button" onClick={reset} className="shrink-0 cursor-pointer text-(--s-muted) underline decoration-(--s-faint) underline-offset-2 hover:text-(--s-ink) hover:decoration-current">
           Start over
         </button>
       </div>
@@ -212,7 +212,7 @@ export function Demo() {
           const box = scroller.current
           if (!active && box && box.scrollHeight > box.clientHeight) setNudge(true)
         }}
-        className={`overflow-hidden rounded-xl bg-(--a-canvas) text-(--a-fg) shadow-frame transition-shadow duration-150 ${active ? 'ring-2 ring-ink/20' : ''}`}
+        className={`overflow-hidden rounded-xl bg-(--a-canvas) text-(--a-fg) shadow-(--s-frame-shadow) transition-shadow duration-150 ${active ? 'ring-2 ring-(--s-ink)/20' : ''}`}
       >
         <div className="flex h-10 items-center gap-2 px-3 text-[13px]">
           <span className="flex gap-1.5 pr-2" aria-hidden>

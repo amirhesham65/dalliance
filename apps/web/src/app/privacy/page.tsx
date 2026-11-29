@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
-import { Band, SiteFooter, SiteHeader } from '@/components/Chrome'
+import { PageHeader, Shell, serif, wrap } from '@/components/site/ui'
 import { feedAlternate } from '@/lib/blog'
 import { site } from '@/lib/site'
-import { headline, labelMono, mastheadRuled, sheet, support } from '@dalliance/brand/ui'
 
-const description = 'What this site counts, what Dalliance keeps on your Mac, what your account holds, and what goes to the model.'
+const description = 'What this site counts, what Dalliance keeps on your Mac, what your account holds, what goes to the model, and who handles it.'
 
 export const metadata: Metadata = {
   title: 'Privacy',
@@ -15,7 +14,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: `Privacy · ${site.name}`, description },
 }
 
-const sections = [
+const sections: { id: string; label: string; rows: { k: string; v: string }[] }[] = [
   {
     id: 'site',
     label: 'This website',
@@ -29,7 +28,7 @@ const sections = [
     id: 'local',
     label: 'On your Mac',
     rows: [
-      { k: 'Your work.', v: 'Notebooks, data and code stay local. Python runs on your Mac.' },
+      { k: 'Your work.', v: 'Notebooks, data files and code stay on your Mac. Python runs there, and nothing is uploaded except what a model request carries.' },
       { k: 'Sign-in.', v: 'Your session is encrypted with the macOS Keychain and stays in the app.' },
       { k: 'Logs.', v: 'Kept in the app data folder. Never uploaded.' },
     ],
@@ -39,19 +38,36 @@ const sections = [
     label: 'Your account',
     rows: [
       { k: 'Who you are.', v: 'Your email address. You sign in with a link sent to it.' },
-      { k: 'Your plan.', v: 'Polar handles checkout, payment and invoices as the merchant of record. Dalliance keeps your subscription and never sees your card.' },
-      { k: 'Usage.', v: 'For each model call: when it ran, the model, and what it cost in credits. Never the prompt or the answer.' },
+      { k: 'Your plan.', v: 'Polar handles checkout, payment, invoices and sales tax as the merchant of record. Dalliance keeps your subscription and never sees your card.' },
+      { k: 'Usage.', v: 'For each model call: when it ran, the model, and the credits it used. Never the prompt or the answer.' },
     ],
   },
   {
     id: 'model',
     label: 'Model requests',
     rows: [
-      { k: 'What is sent.', v: 'Your prompt and the context the agent reads for it, such as variable names, data previews, outputs and files in the notebook folder.' },
-      { k: 'Where.', v: "Through Dalliance Cloud to Vercel AI Gateway, which sends it to the model's provider. Every call runs with zero data retention, so the provider doesn't keep it, and Dalliance doesn't log it." },
-      { k: 'Reruns.', v: 'Unchanged cells never call the model.' },
+      { k: 'What is sent.', v: 'Your question and what the assistant reads to answer it: column names and table sizes, up to 15 rows of a table it prints, the charts it draws, and files it opens in your project folder.' },
+      {
+        k: 'Where.',
+        v: site.zeroDataRetention
+          ? "Through Dalliance Cloud to Vercel AI Gateway, which sends it to the model's provider. Every call runs with zero data retention, so the provider doesn't keep it or train on it, and Dalliance doesn't log it."
+          : "Through Dalliance Cloud to Vercel AI Gateway, which sends it to the model's provider under that provider's API terms. Dalliance doesn't log it.",
+      },
+      { k: 'Reruns.', v: 'A cell that already works reruns its saved code and never calls a model.' },
       { k: 'Titles.', v: 'A small model names each cell. You can turn this off.' },
-      { k: '.env files.', v: "The agent's file reader skips them. Code it runs can still open them." },
+      { k: '.env files.', v: "The assistant's file reader skips them. Code it runs can still open them." },
+      { k: 'Patient data.', v: 'Dalliance has no HIPAA business associate agreement. Keep identifiable health information out of what the assistant reads, and use de-identified data.' },
+    ],
+  },
+  {
+    id: 'services',
+    label: 'Who handles it',
+    rows: [
+      { k: 'Vercel.', v: 'Hosts this website and Dalliance Cloud, and runs the AI gateway that forwards model requests.' },
+      { k: 'Model providers.', v: 'Anthropic, Google, OpenAI and the other makers whose models you choose answer the requests.' },
+      { k: 'Convex.', v: 'Stores your account, your subscription and the usage ledger.' },
+      { k: 'Polar.', v: 'Takes payments and sends invoices.' },
+      { k: 'Resend.', v: 'Sends the sign-in emails.' },
     ],
   },
   {
@@ -64,32 +80,43 @@ const sections = [
   },
 ]
 
+const updated = site.privacyUpdated
+const formatted = new Date(`${updated}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
 export default function Privacy() {
   return (
-    <>
-      <SiteHeader />
-      <div className={sheet}>
-        <div className={mastheadRuled}>
-          <p className={`${labelMono} mb-4`}>Updated 3 October 2026</p>
-          <h1 className={headline}>Privacy</h1>
-          <p className={support}>This site counts visits without cookies. The app keeps your work on your Mac and sends nothing about how you use it.</p>
-        </div>
-      </div>
-      <main id="main" className={sheet}>
+    <Shell>
+      <PageHeader eyebrow={<time dateTime={updated}>Updated {formatted}</time>} title="Privacy">
+        This site counts visits without cookies. The app keeps your work on your Mac and sends nothing about how you use it.
+      </PageHeader>
+      <div className={`${wrap} pb-20 sm:pb-36`}>
         {sections.map((s) => (
-          <Band key={s.id} id={s.id} labelId={`${s.id}-h`} title={s.label}>
-            {/* The band spaces consecutive paragraphs */}
-            <div className="max-w-[62ch]">
+          <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className="grid scroll-mt-24 gap-4 border-t border-(--s-line) py-10 sm:grid-cols-[1fr_2fr] sm:gap-12 sm:py-14">
+            <h2 id={`${s.id}-h`} className={`${serif} text-[26px] leading-[1.2] tracking-[-0.015em] text-(--s-ink) sm:text-[30px]`}>
+              {s.label}
+            </h2>
+            <div className="max-w-[62ch] space-y-4 text-[16px] leading-[1.65] text-(--s-soft)">
               {s.rows.map((r) => (
                 <p key={r.k}>
-                  <span className="font-semibold text-ink">{r.k}</span> {r.v}
+                  <span className="font-semibold text-(--s-ink)">{r.k}</span> {r.v}
                 </p>
               ))}
             </div>
-          </Band>
+          </section>
         ))}
-      </main>
-      <SiteFooter />
-    </>
+        <section aria-labelledby="contact-h" className="grid gap-4 border-y border-(--s-line) py-10 sm:grid-cols-[1fr_2fr] sm:gap-12 sm:py-14">
+          <h2 id="contact-h" className={`${serif} text-[26px] leading-[1.2] tracking-[-0.015em] text-(--s-ink) sm:text-[30px]`}>
+            Questions
+          </h2>
+          <p className="max-w-[62ch] text-[16px] leading-[1.65] text-(--s-soft)">
+            Email{' '}
+            <a href={`mailto:${site.supportEmail}`} className="text-(--s-ink) underline underline-offset-4 hover:no-underline">
+              {site.supportEmail}
+            </a>
+            , including for a data processing agreement, and a person replies.
+          </p>
+        </section>
+      </div>
+    </Shell>
   )
 }

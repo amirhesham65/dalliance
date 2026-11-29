@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { SiteFooter, SiteHeader } from '@/components/Chrome'
+import { CoverImage } from '@/components/CoverImage'
+import { PageHeader, Shell, serif, wrap } from '@/components/site/ui'
 import { blogDescription as description, feedAlternate, formatDate, listPosts } from '@/lib/blog'
 import { jsonLdScript, publisher } from '@/lib/seo'
 import { site } from '@/lib/site'
-import { gutter, headline, label, labelMono, mastheadRuled, sheet, support } from '@dalliance/brand/ui'
 
 // Search results show the title alone, so it says what the site is, not just "Blog"
-const title = `Blog · ${site.name}, the coding agent for researchers`
+const title = `Blog · ${site.name}, AI data analysis for researchers`
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -43,44 +43,50 @@ export default async function Blog() {
       })),
   }
   return (
-    <>
+    <Shell>
       {jsonLdScript(jsonLd)}
-      <SiteHeader />
-      <div className={sheet}>
-        <div className={mastheadRuled}>
-          <p className={`${labelMono} mb-4`}>
-            <a href="/blog/rss.xml">RSS</a>
-          </p>
-          <h1 className={headline}>Blog</h1>
-          <p className={support}>{description}</p>
-        </div>
-      </div>
-      <main id="main" className={sheet}>
+      <PageHeader
+        eyebrow={
+          <a href="/blog/rss.xml" className="transition-colors hover:text-(--s-ink)">
+            RSS feed
+          </a>
+        }
+        title="Blog"
+      >
+        {description}
+      </PageHeader>
+      <div className={`${wrap} pb-20 sm:pb-36`}>
         {posts.length === 0 ? (
-          <p className={`${gutter} border-b py-8 lg:py-14`}>Nothing here yet.</p>
+          <p className="border-t border-(--s-line) py-10 text-[17px] text-(--s-muted)">Nothing here yet.</p>
         ) : (
-          <ol>
-            {/* Each post a band: its date in the margin, where the other pages put their labels */}
+          <ol className="border-b border-(--s-line)">
             {posts.map((p) => (
-              <li key={p.slug} className={`${gutter} border-b py-8 lg:grid lg:grid-cols-[200px_1fr] lg:gap-14 lg:py-10`}>
-                <p className={`${label} mb-3 lg:mb-0 lg:pt-[7px]`}>
-                  <time dateTime={p.date}>{formatDate(p.date)}</time>
-                  {p.draft && <span className="ml-2 text-ink-faint">Draft</span>}
-                </p>
-                <div className="max-w-[62ch]">
-                  <h2 className="font-serif text-[24px] leading-[1.25] font-medium tracking-[-0.01em] text-balance text-ink">
-                    <Link href={`/blog/${p.slug}`} className="no-underline hover:underline">
-                      {p.title}
-                    </Link>
-                  </h2>
-                  <p className="mt-2 text-pretty">{p.description}</p>
-                </div>
+              <li key={p.slug} className="border-t border-(--s-line)">
+                <Link href={`/blog/${p.slug}`} className="group grid gap-6 py-10 sm:grid-cols-[1fr_1.4fr] sm:gap-12 sm:py-14">
+                  <div className="aspect-[16/10] overflow-hidden rounded-[15px] bg-(--s-tile)">
+                    {p.cover && (
+                      <CoverImage
+                        cover={p.cover}
+                        sizes="(min-width: 600px) 40vw, 92vw"
+                        eager={false}
+                        className="block size-full object-cover transition-transform duration-500 group-hover:scale-[1.02] [&_img]:size-full [&_img]:object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="self-center">
+                    <p className="flex gap-3 text-[13px] font-medium text-(--s-muted)">
+                      <time dateTime={p.date}>{formatDate(p.date)}</time>
+                      {p.draft && <span className="rounded-full bg-(--s-tile) px-2.5 py-0.5">Draft</span>}
+                    </p>
+                    <h2 className={`${serif} mt-3 text-[28px] leading-[1.2] tracking-[-0.015em] text-balance text-(--s-ink) sm:text-[36px]`}>{p.title}</h2>
+                    <p className="mt-3 max-w-[56ch] text-[16px] leading-[1.6] text-pretty text-(--s-muted)">{p.description}</p>
+                  </div>
+                </Link>
               </li>
             ))}
           </ol>
         )}
-      </main>
-      <SiteFooter />
-    </>
+      </div>
+    </Shell>
   )
 }

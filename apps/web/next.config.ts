@@ -5,6 +5,8 @@ const config: NextConfig = {
   transpilePackages: ['@dalliance/brand'],
   poweredByHeader: false,
   images: { formats: ['image/avif', 'image/webp'] },
+  // The new home page was previewed at /v2 before it replaced the old one; links to it land on the home page
+  redirects: async () => [{ source: '/v2', destination: '/', permanent: true }],
   headers: async () => [
     {
       source: '/:path*',
