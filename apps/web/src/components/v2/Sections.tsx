@@ -643,14 +643,15 @@ function PromptArt({ art }: { art: Art }) {
 
 /* ------------------------------------------------------------------ Versus */
 
-// Fit, not capability: Claude Code and Codex can run code and edit notebooks too. Keep every line true of both
+// Written for Dalliance, but every line about Claude Code and Codex has to stay true: they run code and edit notebooks
+// too. The left column says what using them is like for a researcher, never what they can't do
 const versus: [string, string, string][] = [
-  ['Made for', 'Software developers', 'Researchers who analyse data'],
-  ['Where you work', 'A terminal or a code editor', 'A notebook, in plain English'],
-  ['What you get back', 'Code changes to review', 'An answer, its table and chart, and the code that made them'],
-  ['Checking the work', 'You read the changes and run them', 'It runs each cell, checks its charts and underlines what it assumed'],
-  ['A year later', 'Rerunning is up to your setup', 'Verify reruns the notebook against the versions it recorded'],
-  ['Getting started', 'Command line, Git and your own Python setup', 'A Mac app that installs the science libraries for you'],
+  ['Made for', 'Software engineers', 'Researchers. No coding needed.'],
+  ['How you ask', 'Prompts in a terminal, changes across files', 'Plain English, one notebook cell at a time'],
+  ['What you get', 'Code changes to read and approve', 'The answer, its chart and its table, with the code underneath'],
+  ['Is it right?', 'Yours to check in the code', 'It tests every cell, checks its own charts and flags each assumption'],
+  ['A year from now', 'Depends on your scripts and setup', 'One click reruns everything and tells you what changed'],
+  ['Getting started', 'Install a command-line tool, set up Git and Python', 'Download the Mac app. It installs the science libraries for you.'],
 ]
 
 /** Dalliance next to the coding agents researchers may have heard of, as a plain table */
@@ -658,14 +659,14 @@ export function Versus() {
   return (
     <section aria-labelledby="versus-h" className={band}>
       <div className={wrap}>
-        <div className="max-w-[760px]">
+        <div className="max-w-[780px]">
           <h2 id="versus-h" className={h1}>
-            Built for research,
+            Coding agents write software.
             <br />
-            not software.
+            <span className="text-(--v-muted)">Dalliance answers questions.</span>
           </h2>
-          <p className="mt-5 max-w-[56ch] text-[17px] leading-[1.5] text-(--v-muted)">
-            Claude Code and Codex are excellent coding agents for developers. Dalliance is the same idea, shaped around analysis.
+          <p className="mt-5 max-w-[58ch] text-[17px] leading-[1.5] text-(--v-muted)">
+            Claude Code and Codex are brilliant for building apps. Dalliance brings the same models to your data, with no terminal, no code to review and results you can reproduce.
           </p>
         </div>
 
@@ -673,7 +674,16 @@ export function Versus() {
           {/* Column heads, from sm up. On a phone each row stacks and names its own columns */}
           <div className="hidden grid-cols-[1fr_1.4fr_1.6fr] gap-6 pb-4 text-[13px] font-semibold tracking-[0.06em] uppercase sm:grid">
             <span />
-            <span className="text-(--v-muted)">Claude Code, Codex</span>
+            <span className="flex items-center gap-4 text-(--v-muted)">
+              <span className="flex items-center gap-1.5">
+                <ClaudeLogo mono className="size-4" />
+                Claude Code
+              </span>
+              <span className="flex items-center gap-1.5">
+                <OpenAILogo className="size-4" />
+                Codex
+              </span>
+            </span>
             <span className="flex items-center gap-2 text-(--v-ink)">
               <BigMark className="h-3.5" />
               Dalliance
@@ -684,11 +694,18 @@ export function Versus() {
               <div key={label} className="grid gap-x-6 gap-y-2 border-t border-(--v-line) py-6 sm:grid-cols-[1fr_1.4fr_1.6fr] sm:items-baseline">
                 <dt className="text-[14px] font-medium text-(--v-muted)">{label}</dt>
                 <dd className="text-[16px] leading-[1.5] text-(--v-muted)">
-                  <span className="mr-2 text-[12px] font-semibold tracking-[0.06em] uppercase sm:hidden">Coding agents</span>
+                  <span className="sr-only">Claude Code and Codex: </span>
+                  <span className="mr-2 inline-flex translate-y-[2px] items-center gap-1 sm:hidden" aria-hidden>
+                    <ClaudeLogo mono className="size-3.5" />
+                    <OpenAILogo className="size-3.5" />
+                  </span>
                   {them}
                 </dd>
                 <dd className="text-[17px] leading-[1.5] font-medium text-(--v-ink)">
-                  <span className="mr-2 text-[12px] font-semibold tracking-[0.06em] text-(--v-muted) uppercase sm:hidden">Dalliance</span>
+                  <span className="sr-only">Dalliance: </span>
+                  <span className="mr-2 inline-flex translate-y-[1px] sm:hidden" aria-hidden>
+                    <BigMark className="h-3.5" />
+                  </span>
                   {us}
                 </dd>
               </div>
