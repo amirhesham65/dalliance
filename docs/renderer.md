@@ -240,7 +240,7 @@ Settings is a screen of its own, not a dialog. `actions.openSettings(section?)` 
 | Models | `ModelSettings` | `CloudStatus` for the account (sign in, choose a plan, the credits left, or Starter's free credits with Upgrade to Pro once they run low), with the privacy line from `CLOUD_RETENTION` in `lib/cloud.ts`, see [cloud.md](cloud.md#zero-data-retention). Then the model id, effort and Show costs |
 | Agent | `AgentSettings` | Approvals (package installs, shell and network code), cell names, suggested next prompts |
 | Python | `PythonSettings` | The managed environment and a Python path |
-| Account | `AccountSettings` | The Dalliance account, the plan and its credits, or Starter's free credits and the plans to upgrade to. See [cloud.md](cloud.md#starter-and-the-plan-in-the-app) |
+| Account | `AccountSettings` | The Dalliance account, the plan and its credits, a Lab Pack seat with its month's credits and end date and nothing to buy, or Starter's free credits and the plans to upgrade to. See [cloud.md](cloud.md#starter-and-the-plan-in-the-app) |
 
 It sits over the area under the top bar with the screen below still mounted and `inert`, so the setup's step, the notebook's scroll and the resizable columns come back as they were. Command mode and the Cmd+number keys stay off while it's up. Esc goes back, unless a select or menu is open, or a text field has focus, which it leaves instead.
 

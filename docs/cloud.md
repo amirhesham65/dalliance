@@ -93,7 +93,7 @@ With Show costs on, the Activity pane shows the credits each run used, counted f
 
 What the app relies on from the cloud site and the backend. The three sides import it from `packages/shared` rather than mirroring it by hand:
 
-- `packages/shared/src/cloud.ts`, `@dalliance/shared/cloud`: `DESKTOP_SCHEME` (`io.dalliance.app`), `SIGN_IN_CALLBACK`, `BILLING_LINK`, `REFUSAL_TYPE` (`dalliance_account`), `PROXY_HEADER`, `CLIENT_IP_HEADER`, `SIGNUP_SOURCE_HEADER`, `DEFAULT_MODEL`, `PLAN_KEYS`, and the types `PlanKey` (what checkout sells, `pro` and `pro_annual`), `EffectivePlan` (`starter` or `pro`, what calls run on), `PlanOption`, `SubscriptionView`, `PlanUsage`, `StarterView`, `BillingStatus`, `ModelAccess` and `CallCredits`. `BillingView` in `ipc.ts` is built from them.
+- `packages/shared/src/cloud.ts`, `@dalliance/shared/cloud`: `DESKTOP_SCHEME` (`io.dalliance.app`), `SIGN_IN_CALLBACK`, `BILLING_LINK`, `REFUSAL_TYPE` (`dalliance_account`), `PROXY_HEADER`, `CLIENT_IP_HEADER`, `SIGNUP_SOURCE_HEADER`, `DEFAULT_MODEL`, `PLAN_KEYS`, and the types `PlanKey` (what checkout sells, `pro` and `pro_annual`), `EffectivePlan` (`starter` or `pro`, what calls run on), `PlanOption`, `SubscriptionView`, `PlanUsage`, `StarterView`, `LabPackView`, `BillingStatus`, `ModelAccess` and `CallCredits`. `BillingView` in `ipc.ts` is built from them.
 - `packages/shared/src/cloud-api.ts`, `@dalliance/shared/cloud-api`: `cloudApi`, typed references to the Convex functions the app calls. `electron/cloud/billing.ts` calls the backend through it, never through an untyped `anyApi`.
 - The backend annotates its handlers with the same types. `packages/backend/contract.ts` checks at typecheck that each function in `cloudApi` matches the backend's own, its kind, arguments and return type, and `contract.test.ts` checks the names. The admin app's `metricsApi` gets the same checks against the internal `metrics:overview`, see [admin.md](admin.md).
 
@@ -129,7 +129,7 @@ Refusals from `/api/ai` use the gateway's error shape with `type: "dalliance_acc
 | Function | Kind | Returns |
 | --- | --- | --- |
 | `billing:plans` | query | The plans on offer, `PlanOption[]`, each with its price label, amount, currency and interval from Polar, its monthly credits, and on the annual plan the rollover cap. Settings > Plan works out "2 months free" from the amounts |
-| `billing:status` | query | The signed-in user's effective plan, subscription, the plan's credits and the Starter credits, a `BillingStatus`. Null when signed out |
+| `billing:status` | query | The signed-in user's effective plan, subscription, the plan's credits, the Starter credits and any running Lab Pack seat, a `BillingStatus`. Null when signed out |
 | `billing:checkout({ plan })` | action | `{ url }`, a Polar checkout, or `{ url: null }` when the subscription switched between monthly and annual in place |
 | `billing:portal` | action | `{ url }`, a Polar customer portal |
 | `usage:credits({ generationIds })` | query | The credits each of the signed-in user's calls used, for the ids that have a ledger row yet, as `CallCredits[]`. Null when signed out. At most 100 ids are looked up |
