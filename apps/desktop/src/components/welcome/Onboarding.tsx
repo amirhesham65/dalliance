@@ -233,7 +233,7 @@ function PythonStep({ python, api }: { python: PythonState | null; api: Dallianc
       </div>
 
       {(installing || log.length > 0) && (
-        <pre className="scrollbar-thin mt-3 max-h-28 overflow-auto rounded-md bg-raised p-2 font-mono text-[11px] text-faint">{log.slice(-40).join('\n')}</pre>
+        <pre className="scrollbar-thin mt-3 max-h-28 overflow-auto rounded-md bg-raised p-2 font-mono text-[11px] text-faint whitespace-pre-wrap [overflow-wrap:anywhere]">{log.slice(-40).join('\n')}</pre>
       )}
       {error && <p className="mt-3 text-[13px] text-destructive">{error}</p>}
     </>

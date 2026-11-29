@@ -80,7 +80,7 @@ export function PythonSettings({ api, settings }: { api: DallianceApi; settings:
         </Row>
       </Group>
       {(installing || log.length > 0) && (
-        <pre className="scrollbar-thin mb-3 max-h-40 overflow-auto rounded-md bg-raised p-2 font-mono text-[11px] text-faint">{log.slice(-40).join('\n')}</pre>
+        <pre className="scrollbar-thin mb-3 max-h-40 overflow-auto rounded-md bg-raised p-2 font-mono text-[11px] text-faint whitespace-pre-wrap [overflow-wrap:anywhere]">{log.slice(-40).join('\n')}</pre>
       )}
       {(error || pathError) && <Note error>{error ?? pathError}</Note>}
     </>
