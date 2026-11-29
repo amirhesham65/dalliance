@@ -68,8 +68,10 @@ export interface RunLog {
 }
 
 /**
- * A JSONL log that writes one line at a time, in the order write() was called, and rotates at maxBytes
- * keeping one backup. A failed write drops that line and never stops the ones after it.
+ * A JSONL log that writes lines in the order write() was called, and rotates at maxBytes keeping one backup.
+ * Lines queued while a write is in flight go out together in one append: on Windows each append opens and closes
+ * the file, slowly, so one per line falls behind a busy run. A failed write drops its lines and never stops the
+ * ones after it.
  */
 export function createRunLog(logDir: string, options: { maxBytes?: number } = {}): RunLog {
   const maxBytes = options.maxBytes ?? MAX_LOG_BYTES
@@ -77,8 +79,11 @@ export function createRunLog(logDir: string, options: { maxBytes?: number } = {}
   // Known after the first write, so rotation doesn't stat the file for every line
   let size: number | null = null
   let queue: Promise<void> = Promise.resolve()
+  // Lines waiting for the next write
+  let pending: string[] = []
 
-  const append = async (line: string) => {
+  // Appends the lines in as few writes as rotation allows: the same lines land in the same file as one per write would
+  const append = async (lines: string[]) => {
     if (size == null) {
       await mkdir(logDir, { recursive: true })
       size = await stat(file).then(
@@ -86,13 +91,27 @@ export function createRunLog(logDir: string, options: { maxBytes?: number } = {}
         () => 0,
       )
     }
-    const bytes = Buffer.byteLength(line)
-    if (size > 0 && size + bytes > maxBytes) {
-      await rename(file, `${file}.1`)
-      size = 0
+    let chunk = ''
+    let chunkBytes = 0
+    for (const line of lines) {
+      const bytes = Buffer.byteLength(line)
+      if (size + chunkBytes > 0 && size + chunkBytes + bytes > maxBytes) {
+        if (chunk) {
+          await appendFile(file, chunk)
+          size += chunkBytes
+          chunk = ''
+          chunkBytes = 0
+        }
+        await rename(file, `${file}.1`)
+        size = 0
+      }
+      chunk += line
+      chunkBytes += bytes
     }
-    await appendFile(file, line)
-    size += bytes
+    if (chunk) {
+      await appendFile(file, chunk)
+      size += chunkBytes
+    }
   }
 
   return {
@@ -105,8 +124,15 @@ export function createRunLog(logDir: string, options: { maxBytes?: number } = {}
         if (k === 'images' && Array.isArray(v)) return v.map((image: { mediaType?: string; data?: string }) => ({ mediaType: image?.mediaType, chars: image?.data?.length ?? 0 }))
         return k !== 'reasoning' && typeof v === 'string' && v.length > MAX_LOG_STRING ? `${v.slice(0, MAX_LOG_STRING)}…` : v
       })}\n`
+      pending.push(line)
       queue = queue
-        .then(() => append(line))
+        .then(() => {
+          // An earlier step may already have written this line along with the ones before it
+          if (!pending.length) return
+          const lines = pending
+          pending = []
+          return append(lines)
+        })
         .catch(() => {
           // Look at the file afresh next time, in case it was moved or deleted
           size = null

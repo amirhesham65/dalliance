@@ -290,7 +290,8 @@ for (const { name, env, skip } of PATHS) {
         'open("out.txt", "a").write("y")',
         'try:\n    open("missing.csv")\nexcept FileNotFoundError:\n    pass',
         `open(${JSON.stringify(path.join(outside, 'elsewhere.csv'))}).read()`,
-        'os.close(os.open("data", os.O_RDONLY))',
+        // Windows can't open a folder, so there it raises instead of counting
+        'try:\n    os.close(os.open("data", os.O_RDONLY))\nexcept OSError:\n    pass',
       ].join('\n')
       const r = await kernel.execute(code, { store: true })
       expect(r.ok).toBe(true)

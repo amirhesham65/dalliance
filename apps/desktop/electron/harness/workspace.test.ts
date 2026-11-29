@@ -11,6 +11,11 @@ describe('workspace access', () => {
     expect(isBroadFolder(path.join(homedir(), 'Documents', 'Dalliance Notebooks'))).toBe(false)
     expect(isBroadFolder('/tmp/project')).toBe(false)
     expect(isBroadFolder('/Volumes')).toBe(true)
+    if (process.platform === 'win32') {
+      expect(isBroadFolder('C:\\')).toBe(true)
+      expect(isBroadFolder('D:\\Data')).toBe(true)
+      expect(isBroadFolder('D:\\Data\\trial')).toBe(false)
+    }
     expect(await listFiles(path.join(homedir(), 'Documents'))).toEqual([BROAD_FOLDER_MESSAGE])
   })
 
