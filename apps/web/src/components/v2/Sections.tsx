@@ -648,37 +648,6 @@ function PromptArt({ art }: { art: Art }) {
   )
 }
 
-/* ------------------------------------------------------------------ Models */
-
-export function Models() {
-  return (
-    <section id="models" aria-labelledby="models-h" className={`${band} scroll-mt-16`}>
-      <div className={`${wrap} text-center`}>
-        <h2 id="models-h" className={h1}>
-          Every major model. No keys.
-        </h2>
-        <p className={lede}>Claude, Gemini, GPT and more run through Dalliance Cloud on your plan. Pick one in Settings, or keep the default.</p>
-        <div className="mt-14 grid min-h-[340px] place-items-center rounded-[30px] bg-(--v-tile) px-6 py-16 sm:mt-20">
-          <div className="flex flex-col items-center gap-10">
-            <ul className="flex flex-wrap items-center justify-center gap-x-12 gap-y-4 text-[28px] font-bold tracking-[-0.02em] text-(--v-ink) sm:text-[36px]">
-              <li>Anthropic</li>
-              <li className="text-(--v-faint)" aria-hidden>
-                ·
-              </li>
-              <li>Google</li>
-              <li className="text-(--v-faint)" aria-hidden>
-                ·
-              </li>
-              <li>OpenAI</li>
-            </ul>
-            <p className="max-w-[44ch] text-[14px] text-(--v-muted)">Sign in with your email. There are no API keys or provider accounts to set up.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 /* ------------------------------------------------------------------ What it is not */
 
 const nots: { title: string; sub: string; body: string; glyph: string }[] = [
@@ -719,7 +688,6 @@ export function NotCards() {
 /* ------------------------------------------------------------------ Pricing */
 
 const included = [
-  'Claude, Gemini, GPT and more',
   '$10 of AI use each month, as 1,000 credits',
   'See what each cell cost, if you turn it on',
   'Cancel any time from the app',
@@ -740,7 +708,25 @@ export function Pricing() {
             <span className={`${serif} text-[56px] leading-none tracking-[-0.03em] text-(--v-ink)`}>$19.99</span>
             <span className="text-[16px] text-(--v-muted)">a month</span>
           </p>
-          <ul className="mt-8 space-y-3.5">
+          {/* The models come with the plan: the same marks as the privacy diagram, so the page names them one way */}
+          <div className="mt-7 rounded-2xl bg-(--v-card) px-4 py-3.5 shadow-(--v-card-shadow)">
+            <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium text-(--v-ink)">
+              <li className="flex items-center gap-2">
+                <ClaudeLogo className="size-5" />
+                Claude
+              </li>
+              <li className="flex items-center gap-2">
+                <GeminiLogo className="size-5" />
+                Gemini
+              </li>
+              <li className="flex items-center gap-2">
+                <OpenAILogo className="size-5" />
+                GPT
+              </li>
+            </ul>
+            <p className="mt-2 text-[13px] text-(--v-muted)">All included. No account to set up with each company.</p>
+          </div>
+          <ul className="mt-7 space-y-3.5">
             {included.map((x) => (
               <li key={x} className="flex items-start gap-3 text-[16px] leading-[1.45] text-(--v-ink)">
                 <span className="text-(--v-muted)">✓</span>
