@@ -27,7 +27,6 @@ export const site = {
     'Mac data analysis app',
     'ipynb',
   ],
-  status: 'Early preview',
   // When the home page's and the privacy page's own copy last changed, for the sitemap. The privacy page shows its date
   homeUpdated: '2026-11-28',
   privacyUpdated: '2026-11-28',

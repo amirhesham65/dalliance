@@ -80,13 +80,10 @@ export default async function Home() {
       <main id="main">
         <section aria-labelledby="hero" className="pt-10 sm:pt-12">
           <div className={`${wrap} flex flex-col items-center pt-12 text-center sm:pt-16`}>
-            {/* The hero lands in one sequence: the mark builds, then the pill, each headline line, the rest. See .site-rise and .site-fade */}
+            {/* The hero lands in one sequence: the mark builds, then each headline line, then the rest. See .site-rise and .site-fade */}
             <BigMark className="h-12" assemble />
-            <p style={{ animationDelay: '250ms' }} className="site-fade mt-8 rounded-full bg-(--s-tile) px-3 py-1 text-[13px] font-medium text-(--s-muted)">
-              For researchers · {site.status}
-            </p>
             {/* Geist Serif comes in one weight, so the headline stays at 400 rather than a faked bold */}
-            <h1 id="hero" className={`${serif} mt-6 text-[clamp(36px,7.4vw,72px)] leading-[1.05] tracking-[-0.03em] text-balance text-(--s-ink)`}>
+            <h1 id="hero" className={`${serif} mt-10 text-[clamp(36px,7.4vw,72px)] leading-[1.05] tracking-[-0.03em] text-balance text-(--s-ink)`}>
               {/* Each line balances on its own, so a narrow screen breaks "Dalliance writes / the code." rather than orphaning a word */}
               <span style={{ animationDelay: '350ms' }} className="site-rise block">
                 {lead}
