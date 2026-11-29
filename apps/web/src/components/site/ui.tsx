@@ -4,6 +4,7 @@ import { MARK_SQUARES } from '@dalliance/brand/mark'
 import { site } from '@/lib/site'
 import { Download } from './Download'
 import { eyebrow, serif, wrap } from './styles'
+import { CookieSettingsButton } from './CookieBanner'
 
 /** The mark at any size: sixteen squares on a 6 by 7 grid. `assemble` builds it square by square on load, in a
  * diagonal sweep from the top left, as .site-assemble in globals.css draws it. With reduced motion it's simply there. */
@@ -104,6 +105,11 @@ export function Footer() {
                   </a>
                 </li>
               ))}
+              {title === 'Information' && (
+                <li>
+                  <CookieSettingsButton className="cursor-pointer transition-colors hover:text-(--s-ink)" />
+                </li>
+              )}
             </ul>
           </nav>
         ))}

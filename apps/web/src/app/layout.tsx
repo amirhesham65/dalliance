@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono, Manrope, Source_Serif_4 } from 'next/font/google'
 import { GeistSerif } from 'geist/font/serif/variable'
 import { Analytics } from '@vercel/analytics/next'
+import { CookieBanner } from '@/components/site/CookieBanner'
 import { feedAlternate } from '@/lib/blog'
 import { site } from '@/lib/site'
 import './globals.css'
@@ -56,6 +57,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
+        {/* Asks before keeping the attribution cookie. Analytics below is cookieless and doesn't wait for it */}
+        <CookieBanner />
         {/* Cookieless page views, sent only from Vercel deployments, never in development */}
         <Analytics />
       </body>

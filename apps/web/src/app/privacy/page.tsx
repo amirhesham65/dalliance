@@ -3,6 +3,7 @@ import { PageHeader, Shell } from '@/components/site/ui'
 import { serif, wrap } from '@/components/site/styles'
 import { feedAlternate } from '@/lib/blog'
 import { site } from '@/lib/site'
+import { CookieSettingsButton } from '@/components/site/CookieBanner'
 
 const description = 'What this site counts, what Dalliance keeps on your computer, what your account holds, what goes to the model, and who handles it.'
 
@@ -23,8 +24,24 @@ const sections: { id: string; label: string; rows: { k: string; v: string }[] }[
       { k: 'Page views.', v: 'Counted with Vercel Web Analytics: the page, the site that sent you, your country, browser, operating system and device type.' },
       { k: 'Downloads.', v: 'Each download is logged with the time, the installer, the button or link it came from, the page it was on, where you first came from (see below), your country, region and city, browser, operating system and device type. Not your IP address. Only the latest 10,000 downloads are kept.' },
       {
-        k: 'One cookie.',
-        v: 'When you first arrive from a link that says where it came from, such as a short code like "li" for LinkedIn, a campaign tag, or another site linking here, the site keeps that one word in a first-party cookie called dalliance_ref for 90 days. Later visits never change it, and a visit with no source sets nothing. Only dalliance.io and cloud.dalliance.io read it, to count which links bring visitors and sign-ups. No third party sees it, and it is not used to follow you across sites or link your visits.',
+        k: 'Link sources.',
+        v: 'When you arrive from a link that says where it came from, such as a short code like "li" for LinkedIn, a campaign tag, or another site linking here, the site notes that one word, to count which links bring visitors and sign-ups. A banner asks whether it may keep it.',
+      },
+      {
+        k: 'Before you answer.',
+        v: "The word stays in this browser tab's session storage only, and is gone when you close the tab. A download in the same visit is logged with it. No cookie is set.",
+      },
+      {
+        k: 'If you accept.',
+        v: 'The site keeps the first such word in a first-party cookie called dalliance_ref for 90 days. Later visits never change it. Only dalliance.io and cloud.dalliance.io read it: downloads are logged with it, and an account created in that browser keeps it as where it came from. No third party sees it, and it is not used to follow you across sites or link your visits.',
+      },
+      {
+        k: 'If you decline.',
+        v: 'Nothing is kept, the word is dropped, and an account you create counts as "direct".',
+      },
+      {
+        k: 'Your answer.',
+        v: 'Either way, a cookie called dalliance_consent remembers your answer for 180 days, so the banner does not ask again. It holds only "accepted" or "declined". Change your answer any time with Cookie settings, below or in the footer. Declining later also removes dalliance_ref.',
       },
     ],
   },
@@ -42,7 +59,7 @@ const sections: { id: string; label: string; rows: { k: string; v: string }[] }[
     label: 'Your account',
     rows: [
       { k: 'Who you are.', v: 'Your email address. You sign in with a link sent to it.' },
-      { k: 'Where you came from.', v: 'When your account is created, it keeps the value of that cookie if your browser had one, or "direct". It is set once and never changed, and the app never sends it.' },
+      { k: 'Where you came from.', v: 'When your account is created, it keeps the dalliance_ref cookie\'s value if you accepted it on this site, or "direct". It is set once and never changed, and the app never sends it.' },
       { k: 'Your plan.', v: 'Polar handles checkout, payment, invoices and sales tax as the merchant of record. Dalliance keeps your subscription and never sees your card.' },
       { k: 'Usage.', v: 'For each model call: when it ran, the model, and the credits it used. Never the prompt or the answer.' },
       {
@@ -96,7 +113,7 @@ export default function Privacy() {
   return (
     <Shell>
       <PageHeader eyebrow={<time dateTime={updated}>Updated {formatted}</time>} title="Privacy">
-        This site counts visits without tracking you, and sets at most one first-party cookie, for where you came from. The app keeps your work on your computer and sends nothing about how you use it.
+        This site counts visits without tracking you, and asks before keeping one first-party cookie for where you came from. The app keeps your work on your computer and sends nothing about how you use it.
       </PageHeader>
       <div className={`${wrap} pb-20 sm:pb-36`}>
         {sections.map((s) => (
@@ -110,6 +127,7 @@ export default function Privacy() {
                   <span className="font-semibold text-(--s-ink)">{r.k}</span> {r.v}
                 </p>
               ))}
+              {s.id === 'site' && <CookieSettingsButton className="cursor-pointer text-(--s-ink) underline underline-offset-4 hover:no-underline" />}
             </div>
           </section>
         ))}
