@@ -58,6 +58,16 @@ function priceLabel(amount: number | null | undefined, currency: string | null |
   return interval ? `${money} / ${interval}` : money
 }
 
+/**
+ * The price a plan shows: the first active price in US dollars, which is what the website and every page of copy
+ * state, or the first active price when the product has none in dollars. Polar can list a product's prices in any
+ * order and currency.
+ */
+export function displayPrice<P extends { isArchived: boolean; priceCurrency?: string | null }>(prices: readonly P[]): P | undefined {
+  const active = prices.filter((p) => !p.isArchived)
+  return active.find((p) => p.priceCurrency?.toLowerCase() === 'usd') ?? active[0]
+}
+
 /** What the app can offer: each configured plan whose product has synced from Polar and isn't archived. */
 export const plans = query({
   args: {},
@@ -67,7 +77,7 @@ export const plans = query({
       if (!productId) continue
       const product = await polar.getProduct(ctx, { productId })
       if (!product || product.isArchived) continue
-      const price = product.prices.find((p) => !p.isArchived)
+      const price = displayPrice(product.prices)
       offers.push({
         key,
         name: product.name,

@@ -333,3 +333,21 @@ describe('changing plans', () => {
     expect(planChange({ productId: 'prod_other', status: 'active' }, 'prod_annual', ours)).toEqual({ refuse: expect.stringMatching(/Manage billing/) })
   })
 })
+
+describe("a plan's display price", () => {
+  const price = (priceCurrency: string, priceAmount: number, isArchived = false) => ({ priceCurrency, priceAmount, isArchived })
+
+  it('prefers US dollars, even when Polar lists another currency first', async () => {
+    const { displayPrice } = await import('./billing')
+    expect(displayPrice([price('cad', 2799), price('usd', 1999)])).toEqual(price('usd', 1999))
+    expect(displayPrice([price('CAD', 2799), price('USD', 1999)])?.priceAmount).toBe(1999)
+  })
+
+  it('falls back to the first active price without a dollar one, and ignores archived prices', async () => {
+    const { displayPrice } = await import('./billing')
+    expect(displayPrice([price('cad', 2799), price('eur', 1899)])).toEqual(price('cad', 2799))
+    expect(displayPrice([price('usd', 1500, true), price('cad', 2799), price('usd', 1999)])).toEqual(price('usd', 1999))
+    expect(displayPrice([price('usd', 1500, true), price('eur', 1899)])).toEqual(price('eur', 1899))
+    expect(displayPrice([price('usd', 1500, true)])).toBeUndefined()
+  })
+})

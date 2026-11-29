@@ -43,6 +43,8 @@ sequenceDiagram
 3. After payment, Polar posts `subscription.created` to `/polar/events` on the deployment's `.convex.site` URL. The component checks the signature with `POLAR_WEBHOOK_SECRET` and stores the subscription. `billing:status` reruns, and the app gets the plan without polling.
 4. Polar sends the browser to `/billing/done`. That page only says so. Its button opens `io.dalliance.app://billing`, which focuses the app.
 
+A plan's price in `billing:plans` is its product's first active price in US dollars, which the website and all copy use, or its first active price when it has none in dollars (`displayPrice()`); a subscription's price is always the one Polar reports for it.
+
 ### Switching between monthly and annual
 
 Both Pro plans are the effective plan `pro`; only the billing and the credit windows differ. A subscriber switches from Settings > Plan, which asks for a confirm, then calls the same `billing:checkout` with the other key. `planChange()` in `billing.ts` decides what that means:
