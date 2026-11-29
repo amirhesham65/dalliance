@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PinChange } from '@dalliance/shared/ipc'
 import { type Pins, type PromptCell, newNoteCell, newPromptCell } from '@dalliance/shared/notebook'
-import { fakeApi, fakeSettings, provenance, result } from '@/test/fake-api'
+import { ON_PLAN, fakeApi, fakeSettings, onStarter, provenance, result } from '@/test/fake-api'
 import { actions, setApi, useNotebook } from './notebook-store'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -506,6 +506,36 @@ describe('the model list', () => {
     const updates = withModel('anthropic/claude-opus-5')
     await actions.loadModels()
     expect(updates).toEqual([])
+  })
+
+  it('moves a saved Pro model back to the default on Starter, and says how to upgrade', async () => {
+    const updates = withModel('anthropic/claude-opus-5')
+    const { api } = fakeApi(() => result())
+    api.listModels = async () => ({ models: [{ ...cloudList.models[0], locked: true }], error: null, plan: 'starter' })
+    api.updateSettings = async (update) => {
+      updates.push(update)
+      return fakeSettings()
+    }
+    setApi(api)
+    await actions.loadModels()
+    expect(updates).toEqual([{ model: '' }])
+    expect(useNotebook.getState().settings?.model).toBe('anthropic/claude-sonnet-5.5')
+    expect(useNotebook.getState().notice?.text).toBe('Claude Opus 5 is on Dalliance Pro, so the model is back to the default. Upgrade in Settings > Plan to use it.')
+  })
+
+  it('asks again once the plan changes, so an upgrade unlocks models', async () => {
+    withModel('anthropic/claude-sonnet-5.5')
+    let asked = 0
+    const { api } = fakeApi(() => result())
+    api.listModels = async () => (asked++, { models: [{ id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', maker: 'Anthropic' }], error: null, plan: 'starter' })
+    setApi(api)
+    useNotebook.setState({ billing: onStarter() })
+    await actions.loadModels()
+    await actions.loadModels()
+    expect(asked).toBe(1)
+    useNotebook.setState({ billing: ON_PLAN })
+    await actions.loadModels()
+    expect(asked).toBe(2)
   })
 
   it("leaves the model alone when the list didn't load", async () => {

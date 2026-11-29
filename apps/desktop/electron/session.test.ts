@@ -256,6 +256,31 @@ describe('what a run cost', () => {
   })
 })
 
+describe('a saved cell without a plan', () => {
+  it('reruns its saved code signed out and with no credits, without asking for a model or calling the network', async () => {
+    const fetch = vi.fn(async () => new Response('no network in a rerun', { status: 500 }))
+    vi.stubGlobal('fetch', fetch)
+    const modelConfig = vi.fn(() => ({ model: 'anthropic/claude-sonnet-5.5', effort: 'medium', cloud: { baseURL: 'https://cloud.example/api/ai', signedIn: () => false, token: async () => null } }))
+    const dir = mkdtempSync(path.join(tmpdir(), 'dalliance-ws-'))
+    const s = new NotebookSession({
+      settings: { workspaceDir: null, setWorkspaceDir: () => {}, modelConfig, autoTitles: false, showCosts: true } as unknown as SettingsStore,
+      userData: mkdtempSync(path.join(tmpdir(), 'dalliance-session-')),
+      defaultWorkspace: dir,
+      send: () => {},
+      launchKernel: async (cwd) => new FolderKernel(cwd, () => ({ ok: true, outputs: [{ type: 'text', text: '2' }] })),
+    })
+    const contents = { isDestroyed: () => false, send: () => {} } as unknown as WebContents
+    try {
+      const result = await s.runCell({ cellId: 'c1', prompt: 'One plus one', code: '1 + 1', generate: false, corrections: [], attachments: [], previousCells: [] }, contents)
+      expect(result).toMatchObject({ ok: true, generated: false, error: null })
+      expect(result.outputs).toEqual([{ type: 'text', text: '2' }])
+      expect(fetch).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe("the notebook's pins", () => {
   const sha = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
 

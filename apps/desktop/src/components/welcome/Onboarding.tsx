@@ -5,6 +5,7 @@ import { CloudStatus } from '@/components/cloud/CloudStatus'
 import { CLOUD_RETENTION, cloudReady } from '@/lib/cloud'
 import { sampleNotebook } from '@/lib/notebook/samples'
 import { cn } from '@/lib/utils'
+import type { StarterView } from '@dalliance/shared/cloud'
 import type { DallianceApi, PythonState } from '@dalliance/shared/ipc'
 import { actions, getApi, useNotebook, welcomeNotebook } from '@/store/notebook-store'
 import { Kbd } from '@/components/ui/kbd'
@@ -58,7 +59,7 @@ export function Onboarding({ initialStep = 0, onClose }: { initialStep?: number;
             {step === 0 && <IntroStep />}
             {step === 1 && <AccountStep api={api} />}
             {step === 2 && <PythonStep python={python} api={api} />}
-            {step === 3 && <StartStep missing={[!ready[1] && 'a Dalliance plan', !ready[2] && 'Python'].filter((m): m is string => !!m)} />}
+            {step === 3 && <StartStep missing={[!ready[1] && (account?.user ? 'a Dalliance plan' : 'a Dalliance account'), !ready[2] && 'Python'].filter((m): m is string => !!m)} />}
           </div>
         </div>
 
@@ -166,14 +167,22 @@ function SampleCell() {
 }
 
 function AccountStep({ api }: { api: DallianceApi }) {
+  const starter = useNotebook((s) => s.billing?.starter)
   return (
     <>
       <StepHeading title="Sign in to Dalliance">
-        The agent writes code on your Dalliance plan: Claude, GPT, Gemini and others, paid for in credits, with no API key to manage. {CLOUD_RETENTION}
+        The agent writes code on your Dalliance plan: Claude, GPT, Gemini and others, paid for in credits, with no API key to manage. {freeCreditsLine(starter)}{' '}
+        {CLOUD_RETENTION}
       </StepHeading>
       <CloudStatus api={api} />
     </>
   )
+}
+
+/** The free credits a new account starts with, or nothing once the service says this account can't get them. */
+function freeCreditsLine(starter: StarterView | null | undefined) {
+  if (starter?.state === 'unavailable') return ''
+  return starter ? `New accounts start with ${Math.round(starter.credits)} free credits, no card needed.` : 'New accounts start with free credits, no card needed.'
 }
 
 function PythonStep({ python, api }: { python: PythonState | null; api: DallianceApi }) {

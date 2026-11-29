@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MODEL, agentProviderOptions, claudeReasoning } from './model'
 
 describe('DEFAULT_MODEL', () => {
@@ -58,4 +58,57 @@ describe('claudeReasoning', () => {
       expect(claudeReasoning(model)).toEqual({ adaptive: true, efforts: ['low', 'medium', 'high', 'xhigh', 'max'] })
     },
   )
+})
+
+describe('the model list', () => {
+  const entry = (id: string, name: string) => ({ id, name, specification: { specificationVersion: 'v4', provider: id.split('/')[0], modelId: id }, modelType: 'language' })
+  const cloud = { baseURL: 'https://cloud.test/api/ai', signedIn: () => true, token: async () => 'jwt' }
+
+  async function load(access: () => Response) {
+    vi.resetModules()
+    const seen: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        seen.push(`${url} ${new Headers(init?.headers).get('authorization')}`)
+        if (url.endsWith('/access')) return access()
+        return Response.json({ models: [entry('anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5'), entry('anthropic/claude-opus-5.5', 'Claude Opus 5.5')] })
+      }),
+    )
+    const { listModels } = await import('./model')
+    return { list: () => listModels(cloud), seen }
+  }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("marks the models the plan can't run as locked, from the proxy's access endpoint", async () => {
+    const { list, seen } = await load(() => Response.json({ plan: 'starter', locked: ['anthropic/claude-opus-5.5'] }))
+    const { models, plan, error } = await list()
+    expect(error).toBeNull()
+    expect(plan).toBe('starter')
+    expect(models.map((m) => [m.id, m.locked ?? false])).toEqual([
+      ['anthropic/claude-sonnet-5.5', false],
+      ['anthropic/claude-opus-5.5', true],
+    ])
+    expect(seen).toContain('https://cloud.test/api/ai/access Bearer jwt')
+  })
+
+  it('locks nothing when the plan is unknown, since the proxy still enforces it', async () => {
+    const { list } = await load(() => new Response('down', { status: 502 }))
+    const { models, plan } = await list()
+    expect(plan).toBeNull()
+    expect(models.some((m) => m.locked)).toBe(false)
+  })
+
+  it('asks for the plan every time, even with the models cached', async () => {
+    let plan = 'starter'
+    const { list, seen } = await load(() => Response.json({ plan, locked: plan === 'starter' ? ['anthropic/claude-opus-5.5'] : [] }))
+    await list()
+    plan = 'pro'
+    const after = await list()
+    expect(after.plan).toBe('pro')
+    expect(after.models.some((m) => m.locked)).toBe(false)
+    expect(seen.filter((s) => s.includes('/config'))).toHaveLength(1)
+  })
 })

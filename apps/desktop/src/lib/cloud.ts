@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { AccountView, BillingView } from '@dalliance/shared/ipc'
+import { planReady } from '@/lib/billing'
 import { useNotebook } from '@/store/notebook-store'
 
 /**
@@ -16,9 +17,9 @@ export function signedIn(account: AccountView | null) {
   return account == null || account.checking || account.user != null
 }
 
-/** True when Dalliance Cloud can run prompts: signed in, on a plan. */
+/** True when Dalliance Cloud can run prompts: signed in, on Pro or with Starter credits left. */
 export function cloudReady(account: AccountView | null, billing: BillingView | null) {
-  return account?.user != null && billing?.subscription != null
+  return account?.user != null && planReady(billing)
 }
 
 /** Signs in or out, and puts the answer in the store. A failure shows as the account's error. */

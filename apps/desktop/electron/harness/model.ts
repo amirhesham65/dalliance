@@ -1,10 +1,10 @@
 import { createGateway } from '@ai-sdk/gateway'
 import type { LanguageModel, ToolLoopAgentSettings } from 'ai'
-import { REFUSAL_TYPE } from '@dalliance/shared/cloud'
+import { DEFAULT_MODEL, type ModelAccess, REFUSAL_TYPE } from '@dalliance/shared/cloud'
 import type { Effort, ModelList, ModelOption } from '@dalliance/shared/ipc'
 
-/** A gateway id. Dalliance Cloud serves the gateway's models. */
-export const DEFAULT_MODEL = 'anthropic/claude-sonnet-5.5'
+/** A gateway id. Dalliance Cloud serves the gateway's models, and Starter always runs this one. */
+export { DEFAULT_MODEL }
 
 /**
  * How to reach Dalliance Cloud's model proxy. It speaks AI Gateway's protocol, so the gateway provider talks to it,
@@ -155,10 +155,26 @@ const makerOf = (id: string) => {
   return MAKERS[prefix] ?? prefix.charAt(0).toUpperCase() + prefix.slice(1)
 }
 
-let cache: { at: number; list: ModelList } | null = null
+let cache: { at: number; models: ModelOption[] } | null = null
 const CACHE_MS = 10 * 60_000
 
-/** The language models Dalliance Cloud offers, for the model picker. Cached for ten minutes. */
+/**
+ * The account's plan and the listed models it can't run, from the proxy's `access` endpoint. Null when it can't
+ * say, and then nothing shows as locked: the proxy still refuses a model the plan doesn't run, with a message.
+ */
+async function modelAccess(cloud: CloudAccess): Promise<ModelAccess | null> {
+  const token = await cloud.token().catch(() => null)
+  if (!token) return null
+  const res = await fetch(`${cloud.baseURL.replace(/\/$/, '')}/access`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) }).catch(() => null)
+  const body = res?.ok ? ((await res.json().catch(() => null)) as { plan?: unknown; locked?: unknown } | null) : null
+  if ((body?.plan !== 'starter' && body?.plan !== 'pro') || !Array.isArray(body.locked)) return null
+  return { plan: body.plan, locked: body.locked.filter((id): id is string => typeof id === 'string') }
+}
+
+/**
+ * The language models Dalliance Cloud offers, for the model picker, with the ones the account's plan can't run
+ * marked locked. The models are cached for ten minutes; the plan is asked each time, so an upgrade shows at once.
+ */
 export async function listModels(cloud: CloudAccess): Promise<ModelList> {
   let gateway: ReturnType<typeof createGateway>
   try {
@@ -166,19 +182,23 @@ export async function listModels(cloud: CloudAccess): Promise<ModelList> {
   } catch (err) {
     return { models: [], error: (err as Error).message }
   }
-  const hit = cache
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.list
+  const access = modelAccess(cloud)
   let models: ModelOption[]
-  try {
-    const { models: entries } = await gateway.getAvailableModels()
-    // No prices: the plan pays in credits, so dollar prices would only mislead
-    models = entries
-      .filter((m) => m.modelType == null || m.modelType === 'language')
-      .map((m) => ({ id: m.id, name: m.name, maker: makerOf(m.id), description: m.description ?? undefined }))
-  } catch (err) {
-    return { models: [], error: `Couldn't load the model list: ${err instanceof Error ? err.message : String(err)}` }
+  const hit = cache
+  if (hit && Date.now() - hit.at < CACHE_MS) models = hit.models
+  else {
+    try {
+      const { models: entries } = await gateway.getAvailableModels()
+      // No prices: the plan pays in credits, so dollar prices would only mislead
+      models = entries
+        .filter((m) => m.modelType == null || m.modelType === 'language')
+        .map((m) => ({ id: m.id, name: m.name, maker: makerOf(m.id), description: m.description ?? undefined }))
+    } catch (err) {
+      return { models: [], error: `Couldn't load the model list: ${err instanceof Error ? err.message : String(err)}` }
+    }
+    cache = { at: Date.now(), models }
   }
-  const list = { models, error: null }
-  cache = { at: Date.now(), list }
-  return list
+  const { plan = null, locked = [] } = (await access) ?? {}
+  const pro = new Set(locked)
+  return { models: models.map((m) => (pro.has(m.id) ? { ...m, locked: true } : m)), error: null, plan }
 }

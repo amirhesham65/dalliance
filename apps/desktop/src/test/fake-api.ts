@@ -108,11 +108,24 @@ export const SIGNED_IN: AccountView = { user: { name: 'Ada Lovelace', email: 'ad
 export const SIGNED_OUT: AccountView = { user: null, checking: false, waiting: false, error: null }
 export const ON_PLAN: BillingView = {
   plans: [{ key: 'pro', name: 'Pro', description: null, price: '$20 / month', credits: 2000 }],
+  plan: 'pro',
   subscription: { key: 'pro', name: 'Pro', status: 'active', price: '$20 / month', currentPeriodEnd: '2026-11-01T00:00:00.000Z', cancelAtPeriodEnd: false },
   usage: { spentCredits: 120, planCredits: 2000 },
+  starter: { state: 'available', credits: 100, spentCredits: 0 },
   loading: false,
   checkingOut: false,
   error: null,
+}
+
+/** Signed in on Starter's free credits, with the given number used. */
+export function onStarter(spentCredits = 0): BillingView {
+  return {
+    ...ON_PLAN,
+    plan: 'starter',
+    subscription: null,
+    usage: { spentCredits, planCredits: 100 },
+    starter: { state: 'granted', credits: 100, spentCredits },
+  }
 }
 
 export function result(overrides: Partial<CellRunResult> = {}): CellRunResult {

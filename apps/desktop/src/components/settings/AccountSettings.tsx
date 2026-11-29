@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { CLOUD_RETENTION, useAccountAction } from '@/lib/cloud'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { credits, standing, usedShare } from '@/lib/billing'
+import { balance, credits, freeCreditsLeft, onStarter, standing, usedShare } from '@/lib/billing'
 import type { BillingView, DallianceApi } from '@dalliance/shared/ipc'
 import { useNotebook } from '@/store/notebook-store'
 import { Group, Note, Row, SectionHeading } from './parts'
@@ -86,7 +86,10 @@ export function AccountSettings({ api }: { api: DallianceApi }) {
   )
 }
 
-/** What's on offer, or the subscription, its credits this period, and a way to manage it. */
+/**
+ * The plan: the subscription and its credits this period, or Starter's free credits, and what's on offer to
+ * upgrade to. Starter suggests upgrading once a fifth or less of its credits is left.
+ */
 function Plan({ api }: { api: DallianceApi }) {
   const billing = useNotebook((s) => s.billing)
   const [busy, setBusy] = useState<string | null>(null)
@@ -102,9 +105,11 @@ function Plan({ api }: { api: DallianceApi }) {
 
   if (!billing || billing.loading) return <Note>Checking your plan…</Note>
   const sub = billing.subscription
+  const starter = onStarter(billing) ? billing.starter : null
+  const left = starter ? balance(billing) : null
   return (
     <>
-      {sub ? (
+      {sub && (
         <Group label="Plan">
           <Row label={sub.name} description={[sub.price, standing(sub)].filter(Boolean).join(' · ')}>
             <Button size="sm" variant="outline" disabled={busy != null} onClick={() => void act('portal', () => api.openBillingPortal())}>
@@ -112,34 +117,62 @@ function Plan({ api }: { api: DallianceApi }) {
               Manage billing
             </Button>
           </Row>
-          {billing.usage && <UsageRow usage={billing.usage} />}
-        </Group>
-      ) : billing.plans.length === 0 ? (
-        !billing.error && <Note>No plans are on sale yet.</Note>
-      ) : (
-        <Group label="Plans">
-          {billing.plans.map((plan) => (
-            <Row
-              key={plan.key}
-              label={
-                <span className="flex items-baseline gap-2">
-                  {plan.name}
-                  {plan.price && <span className="text-[12.5px] font-normal text-muted-foreground">{plan.price}</span>}
-                </span>
-              }
-              description={[plan.credits ? `Includes ${credits(plan.credits)} each month.` : null, plan.description].filter(Boolean).join(' ')}
-            >
-              <Button size="sm" disabled={busy != null} onClick={() => void act(plan.key, () => api.startCheckout(plan.key))}>
-                {busy === plan.key && <Loader2 className="animate-spin" />}
-                {billing.checkingOut ? 'Open checkout again' : 'Subscribe'}
-              </Button>
-            </Row>
-          ))}
+          {billing.plan === 'pro' && billing.usage && <UsageRow usage={billing.usage} />}
         </Group>
       )}
+      {starter && (
+        <Group label={sub ? 'Free credits' : 'Plan'}>
+          <Row
+            label="Starter"
+            description={
+              starter.state === 'available'
+                ? `${Math.round(starter.credits)} free credits to try Dalliance, no card needed. They're added when you run your first prompt.`
+                : left?.out
+                  ? `You've used your ${Math.round(left.total)} free credits. Upgrade to Pro to keep running prompts.`
+                  : `${left ? freeCreditsLeft(left.left, left.total) : 'Free credits'}. They don't renew.`
+            }
+            wide
+          >
+            {left && starter.state === 'granted' && <Meter share={Math.min(1, 1 - left.left / left.total)} label="Free credits used" />}
+          </Row>
+        </Group>
+      )}
+      {!sub &&
+        (billing.plans.length === 0 ? (
+          !billing.error && <Note>No plans are on sale yet.</Note>
+        ) : (
+          <Group label={starter ? 'Upgrade' : 'Plans'}>
+            {billing.plans.map((plan) => (
+              <Row
+                key={plan.key}
+                label={
+                  <span className="flex items-baseline gap-2">
+                    {plan.name}
+                    {plan.price && <span className="text-[12.5px] font-normal text-muted-foreground">{plan.price}</span>}
+                  </span>
+                }
+                description={[plan.credits ? `Includes ${credits(plan.credits)} each month, and every model.` : null, plan.description].filter(Boolean).join(' ')}
+              >
+                <Button size="sm" variant={starter && !left?.low && !left?.out ? 'outline' : 'default'} disabled={busy != null} onClick={() => void act(plan.key, () => api.startCheckout(plan.key))}>
+                  {busy === plan.key && <Loader2 className="animate-spin" />}
+                  {billing.checkingOut ? 'Open checkout again' : starter ? `Upgrade to ${plan.name}` : 'Subscribe'}
+                </Button>
+              </Row>
+            ))}
+          </Group>
+        ))}
       {billing.checkingOut && !sub && <Note>Finish checkout in your browser. This page updates on its own once the payment goes through.</Note>}
       {billing.error && <Note error>{billing.error}</Note>}
     </>
+  )
+}
+
+/** A bar for how much of some credits is used, from 0 to 1. */
+function Meter({ share, label }: { share: number; label: string }) {
+  return (
+    <div className="h-1.5 overflow-hidden rounded-full bg-hover" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+      <div className={share >= 1 ? 'h-full bg-destructive' : 'h-full bg-ink'} style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} />
+    </div>
   )
 }
 
@@ -156,18 +189,7 @@ function UsageRow({ usage }: { usage: NonNullable<BillingView['usage']> }) {
       }
       wide
     >
-      {share != null && (
-        <div
-          className="h-1.5 overflow-hidden rounded-full bg-hover"
-          role="meter"
-          aria-label="Credits used this period"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(share * 100)}
-        >
-          <div className={share >= 1 ? 'h-full bg-destructive' : 'h-full bg-ink'} style={{ width: `${Math.max(share * 100, share > 0 ? 2 : 0)}%` }} />
-        </div>
-      )}
+      {share != null && <Meter share={share} label="Credits used this period" />}
     </Row>
   )
 }

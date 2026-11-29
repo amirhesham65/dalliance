@@ -1,4 +1,4 @@
-import { ChevronDown, FileInput, FilePlus, FolderOpen, FolderPlus, PanelLeft, Settings } from 'lucide-react'
+import { ChevronDown, FileInput, FilePlus, FolderOpen, FolderPlus, Lock, PanelLeft, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -164,6 +164,13 @@ function ModelChip() {
     setOpen(false)
     setQuery('')
   }
+  // A Pro model on Starter isn't chosen: it would only be refused. Settings > Plan has the upgrade
+  const upgrade = (name: string) => {
+    setOpen(false)
+    setQuery('')
+    actions.openSettings('account')
+    actions.notify(`${name} is on Dalliance Pro. Upgrade to use it, or pick a model without a lock.`)
+  }
   const models = list?.models ?? []
   const current = models.find((m) => m.id === settings.model)
   // Anthropic first, then the other makers alphabetically
@@ -216,11 +223,17 @@ function ModelChip() {
                       key={m.id}
                       value={`${m.name} ${m.id}`}
                       data-checked={m.id === settings.model}
-                      onSelect={() => choose(m.id)}
-                      title={m.id}
-                      className="gap-2 text-[13px] [&>svg:last-child]:ml-0 [&>svg:last-child]:size-3.5 [&>svg:last-child]:text-ink"
+                      onSelect={() => (m.locked ? upgrade(m.name) : choose(m.id))}
+                      title={m.locked ? `${m.id}, on Dalliance Pro` : m.id}
+                      className={cn('gap-2 text-[13px] [&>svg:last-child]:ml-0 [&>svg:last-child]:size-3.5 [&>svg:last-child]:text-ink', m.locked && 'text-muted-foreground')}
                     >
                       <span className="truncate">{m.name}</span>
+                      {m.locked && (
+                        <span className="ml-auto flex shrink-0 items-center gap-1 text-[11px] text-faint" aria-label="Needs Pro">
+                          <Lock className="size-3" />
+                          Pro
+                        </span>
+                      )}
                     </CommandItem>
                   ))}
               </CommandGroup>

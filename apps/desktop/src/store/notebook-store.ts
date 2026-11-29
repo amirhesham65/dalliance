@@ -675,20 +675,29 @@ export const actions = {
   async loadModels(force = false) {
     const { models } = get()
     if (!api) return
-    // A cached list is reused, but the saved model is still checked against it below
-    const cached = !force && models && !models.error
+    // A cached list is reused, but the saved model is still checked against it below. One checked against another
+    // plan isn't, so an upgrade unlocks the Pro models at once
+    const plan = get().billing?.plan
+    const cached = !force && models && !models.error && (models.plan == null || plan == null || models.plan === plan)
     const list = cached ? models : await api.listModels().catch((err: unknown) => ({ models: [], error: String(err) }))
     if (!cached) set({ models: list })
     // Dalliance Cloud only offers models with zero data retention that read images. A saved model it doesn't offer goes back to the
     // default (an empty model resets it), rather than failing every run
     const current = get().settings
-    if (current && !list.error && list.models.length && !list.models.some((m) => m.id === current.model)) {
-      try {
-        set({ settings: await api.updateSettings({ model: '' }) })
-        actions.notify(`${current.model} isn't offered on Dalliance Cloud, so the model is back to the default.`)
-      } catch (err) {
-        actions.notifyFailure("Couldn't reset the model", err)
-      }
+    if (!current || list.error || !list.models.length) return
+    const saved = list.models.find((m) => m.id === current.model)
+    // A Pro model saved before the plan changed to Starter goes back to the default too, which Starter always runs,
+    // so the next run works. Choosing it again shows how to upgrade
+    if (saved && !saved.locked) return
+    try {
+      set({ settings: await api.updateSettings({ model: '' }) })
+      actions.notify(
+        saved
+          ? `${saved.name} is on Dalliance Pro, so the model is back to the default. Upgrade in Settings > Plan to use it.`
+          : `${current.model} isn't offered on Dalliance Cloud, so the model is back to the default.`,
+      )
+    } catch (err) {
+      actions.notifyFailure("Couldn't reset the model", err)
     }
   },
 

@@ -2,7 +2,7 @@
  * A pretend desktop bridge for looking at the UI in a plain browser: open the renderer with ?demo.
  * Nothing here runs inside Electron, where window.dalliance is the real bridge.
  */
-import { ON_PLAN, SIGNED_IN, SIGNED_OUT, fakeApi, fakeSettings, provenance, result } from '@/test/fake-api'
+import { ON_PLAN, SIGNED_IN, SIGNED_OUT, fakeApi, fakeSettings, onStarter, provenance, result } from '@/test/fake-api'
 import type { AccountView, BillingView, PythonState, RunEvent } from '@dalliance/shared/ipc'
 import { type Notebook, type Output, newNoteCell, newPromptCell } from '@dalliance/shared/notebook'
 import { actions, setApi, useNotebook } from '@/store/notebook-store'
@@ -339,10 +339,10 @@ export function installDemo(mode: 'notebook' | 'welcome' | 'setup' | 'hero' = 'n
     settings = { ...settings, ...update }
     return settings
   }
-  // A first launch is signed out. Signing in takes a moment, as the browser round trip would, and lands on a plan
+  // A first launch is signed out. Signing in takes a moment, as the browser round trip would, and lands on Starter's free credits
   if (mode === 'setup') {
     let account: AccountView = SIGNED_OUT
-    let billing: BillingView = { ...ON_PLAN, subscription: null, usage: null }
+    let billing: BillingView = { ...ON_PLAN, plan: null, subscription: null, usage: null, starter: null }
     const accounts = new Set<(a: AccountView) => void>()
     const billings = new Set<(b: BillingView) => void>()
     api.getAccount = async () => account
@@ -359,7 +359,7 @@ export function installDemo(mode: 'notebook' | 'welcome' | 'setup' | 'hero' = 'n
       account = { ...SIGNED_OUT, waiting: true }
       setTimeout(() => {
         account = SIGNED_IN
-        billing = ON_PLAN
+        billing = { ...onStarter(), usage: { spentCredits: 0, planCredits: 100 }, starter: { state: 'available', credits: 100, spentCredits: 0 } }
         accounts.forEach((l) => l(account))
         billings.forEach((l) => l(billing))
       }, 900)

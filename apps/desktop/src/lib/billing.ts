@@ -25,3 +25,46 @@ export function usedShare(usage: BillingView['usage']) {
   if (!usage?.planCredits) return null
   return Math.min(1, usage.spentCredits / usage.planCredits)
 }
+
+/** Under this share of its credits left, the app suggests upgrading. */
+export const LOW_SHARE = 0.2
+
+/** Where the effective plan's credits stand, for the status line and Settings > Plan. */
+export interface Balance {
+  plan: NonNullable<BillingView['plan']>
+  left: number
+  total: number
+  /** A fifth or less left, but some. */
+  low: boolean
+  /** None left. */
+  out: boolean
+}
+
+/** The effective plan's credits left, or null when they aren't known, as on Pro without credits set up. */
+export function balance(billing: BillingView | null): Balance | null {
+  if (!billing?.plan || !billing.usage?.planCredits) return null
+  const total = billing.usage.planCredits
+  const left = Math.max(0, total - billing.usage.spentCredits)
+  return { plan: billing.plan, left, total, out: left <= 0, low: left > 0 && left <= total * LOW_SHARE }
+}
+
+/** True when the account runs on Starter credits it has or can still claim. */
+export function onStarter(billing: BillingView | null): boolean {
+  return billing?.plan === 'starter' && billing.starter != null && billing.starter.state !== 'unavailable'
+}
+
+/**
+ * True when the plan can run a prompt: Pro, or Starter with credits left. The service decides each call; this only
+ * keeps setup from saying a plan is missing when there is one.
+ */
+export function planReady(billing: BillingView | null): boolean {
+  if (billing?.plan === 'pro') return true
+  if (!onStarter(billing)) return false
+  return billing!.starter!.state === 'available' || balance(billing)?.out === false
+}
+
+/** "80 of 100 free credits left". */
+export function freeCreditsLeft(left: number, total: number) {
+  const whole = (n: number) => Math.round(n).toLocaleString('en-US')
+  return `${whole(left)} of ${whole(total)} free ${Math.round(total) === 1 ? 'credit' : 'credits'} left`
+}

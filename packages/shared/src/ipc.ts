@@ -1,4 +1,4 @@
-import type { PlanKey, PlanOption, PlanUsage, SubscriptionView } from './cloud'
+import type { EffectivePlan, PlanKey, PlanOption, PlanUsage, StarterView, SubscriptionView } from './cloud'
 import type { Correction, CreatedVariable, Notebook, Output, Pins, Provenance } from './notebook'
 
 /** One line in a cell's activity log: what the agent did while writing the cell. */
@@ -165,11 +165,15 @@ export interface ModelOption {
   /** Who makes the model, like Anthropic or OpenAI. */
   maker: string
   description?: string
+  /** True when the account's plan can't run it: a Pro model on Starter. The proxy refuses it either way. */
+  locked?: boolean
 }
 
 export interface ModelList {
   models: ModelOption[]
   error: string | null
+  /** The plan the list was checked against, when the service said. */
+  plan?: EffectivePlan | null
 }
 
 /** A library installed in the Python the kernel runs on. */
@@ -313,10 +317,14 @@ export interface AccountView {
 /** The plan, as the renderer sees it. The main process talks to Dalliance Cloud. */
 export interface BillingView {
   plans: PlanOption[]
+  /** What model calls run on: Pro, or Starter's free credits. Null when signed out or not known yet. */
+  plan: EffectivePlan | null
   /** Null when signed out or without a plan. */
   subscription: SubscriptionView | null
-  /** Credits used this billing period, against what the plan includes. Null without a plan. */
+  /** The effective plan's credits: this period's on Pro, the free credits on Starter. Null without any. */
   usage: PlanUsage | null
+  /** The one-time Starter credits. Null when signed out or not known yet. */
+  starter: StarterView | null
   /** True until the first answer from Dalliance Cloud. */
   loading: boolean
   /** True once checkout opened in the browser, until a plan arrives. */
