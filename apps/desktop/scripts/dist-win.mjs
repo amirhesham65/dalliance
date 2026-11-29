@@ -24,8 +24,14 @@ const sevenZip = await builder('app-builder-lib/out/toolsets/7zip.js').getPath7z
 const work = mkdtempSync(path.join(tmpdir(), 'dalliance-installer-'))
 try {
   for (const [installer, archive] of [['Dalliance-Setup-x64.exe', 'app-64.7z'], ['Dalliance-Setup-arm64.exe', 'app-arm64.7z']]) {
-    execFileSync(sevenZip, ['e', '-y', `-o${work}`, path.join('release', installer), `$PLUGINSDIR/${archive}`], { stdio: 'ignore' })
-    const listing = execFileSync(sevenZip, ['l', '-slt', path.join(work, archive)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    const list = (file) => execFileSync(sevenZip, ['l', '-slt', file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).replaceAll('\r', '')
+    // On Windows, 7-Zip can't read the installer's NSIS format, but finds the app archive inside the .exe and lists
+    // that. On a Mac it reads NSIS, and lists the plugins and the archive, which is taken out and listed instead
+    let listing = list(path.join('release', installer))
+    if (!/^Path = Dalliance\.exe$/m.test(listing)) {
+      execFileSync(sevenZip, ['e', '-y', `-o${work}`, path.join('release', installer), `$PLUGINSDIR/${archive}`], { stdio: 'ignore' })
+      listing = list(path.join(work, archive))
+    }
     const methods = [...new Set(listing.split('\n').filter((line) => line.startsWith('Method = ') && line.length > 9))].map((line) => line.slice(9))
     const unpackable = methods.filter((method) => /\bARM64\b/.test(method))
     if (unpackable.length) throw new Error(`${installer} uses a filter its installer can't unpack (${unpackable.join(', ')}), so the install would have no app in it`)
