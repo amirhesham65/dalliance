@@ -53,7 +53,7 @@ pnpm install
 pnpm dev
 ```
 
-That runs the desktop app with hot reload. It signs in to `https://cloud.dalliance.io`, so running a prompt needs a Dalliance account with a plan. The website, the cloud site and the backend start on their own: `pnpm --filter @dalliance/web dev` on `:3100`, `pnpm --filter @dalliance/cloud dev` on `:3200`, and `npx convex dev` in `packages/backend`.
+That runs the desktop app with hot reload. It signs in to `https://cloud.dalliance.io`, so running a prompt needs a Dalliance account. New accounts start with free Starter credits. The website, the cloud site and the backend start on their own: `pnpm --filter @dalliance/web dev` on `:3100`, `pnpm --filter @dalliance/cloud dev` on `:3200`, and `npx convex dev` in `packages/backend`.
 
 To run the cloud site and the backend yourself, see [docs/deploying.md](docs/deploying.md) and [docs/accounts.md](docs/accounts.md#running-it-locally). `DALLIANCE_CLOUD_URL` in `apps/desktop/.env` points a development build at them.
 

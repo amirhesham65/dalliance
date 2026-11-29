@@ -37,7 +37,7 @@ Pick or create the dev deployment when asked. That writes `packages/backend/.env
 
 3. Deploy the cloud site from the repo root with `vercel deploy --prod`. The Vercel project isn't connected to Git, so nothing deploys on push. See [The Vercel project](#the-vercel-project).
 
-Production variables differ from development ones: a production `BETTER_AUTH_SECRET`, `SITE_URL=https://cloud.dalliance.io`, Polar's production token, webhook secret and product ids, and `POLAR_SERVER=production`., and `RESEND_API_KEY` for sign-in emails, with `dalliance.io` verified in Resend.
+Production variables differ from development ones: a production `BETTER_AUTH_SECRET`, `SITE_URL=https://cloud.dalliance.io`, Polar's production token, webhook secret and product ids, and `POLAR_SERVER=production`., and `RESEND_API_KEY` for sign-in emails, with `dalliance.io` verified in Resend. Starter needs its own `STARTER_IP_SECRET` on each deployment, and takes `STARTER_CREDITS` and `STARTER_GRANTS_PER_IP` when the defaults, 100 and 3, aren't wanted, see [billing.md](billing.md#configuration).
 
 ## The Vercel project
 

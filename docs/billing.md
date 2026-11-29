@@ -2,14 +2,16 @@
 
 A signed-in user can subscribe to a plan. Polar is the merchant of record: it runs checkout, charges the card, handles sales tax and sends invoices. Convex keeps a copy of each subscription from Polar's webhooks, and the app reads it live. Signing in comes first, see [accounts.md](accounts.md).
 
-The plan is what runs the models. It includes a number of credits each billing period. Every model call the app makes goes through a proxy on the cloud site that checks the plan, calls Vercel AI Gateway on Dalliance's key, with zero data retention when it's on (production runs without it for now), and counts what the call cost against the plan's credits. See [Models](#models) and [Zero data retention](#zero-data-retention).
+The plan is what runs the models. Pro includes a number of credits each billing period. An account without a paid plan runs on Starter: 100 free credits, once, with no card, and only the models priced like the default or below. Every model call the app makes goes through a proxy on the cloud site that checks the plan, calls Vercel AI Gateway on Dalliance's key, with zero data retention when it's on (production runs without it for now), and counts what the call cost against the plan's credits. See [Models](#models), [Starter](#starter), [Models on each plan](#models-on-each-plan) and [Zero data retention](#zero-data-retention).
 
 | Piece | Code | Does |
 | --- | --- | --- |
 | Convex backend | `packages/backend/convex/billing.ts` | The plans on offer, the user's subscription, checkout and the billing portal. Polar's webhooks land in `http.ts` |
 | Usage ledger | `packages/backend/convex/usage.ts`, `schema.ts` | The credit check before each model call, what each call cost, and the credits of a run for the app |
-| Model proxy | `apps/cloud/src/app/api/ai/[...path]/route.ts` | Checks the plan, calls the gateway on Dalliance's key, records the cost |
-| Zero data retention | `apps/cloud/src/lib/zdr.ts` | Which models qualify, and the flag every call carries |
+| Starter grants | `packages/backend/convex/grants.ts`, `disposableDomains.ts` | Who gets the free credits, issued once on the first model call |
+| Model proxy | `apps/cloud/src/app/api/ai/[...path]/route.ts` | Checks the plan and the models it runs, calls the gateway on Dalliance's key, records the cost |
+| Zero data retention | `apps/cloud/src/lib/zdr.ts` | Which models qualify, their prices, and the flag every call carries |
+| Models on each plan | `apps/cloud/src/lib/plans.ts` | Which models Starter runs |
 | Desktop app | The Cloud client in `apps/desktop/electron/cloud/`, see [cloud.md](cloud.md) | A Convex client in the main process that follows the plan, and opens checkout and the portal in the browser. Settings shows the plan and its credits, and with Show costs on the Activity pane shows each run's |
 | Cloud site | `apps/cloud/src/app/billing/done/` | Where Polar sends the browser after checkout or the portal |
 
@@ -53,25 +55,61 @@ sequenceDiagram
   participant G as AI Gateway
 
   M->>W: POST /api/ai/language-model, Bearer <Convex JWT>
-  W->>C: POST /gateway/authorize, the JWT and the site secret
-  C-->>W: { ok, userId } or 401 / 402 with a message
+  W->>C: POST /gateway/authorize, the JWT, the site secret and the caller's IP
+  C-->>W: { ok, userId, plan } or 401 / 402 / 503 with a message
+  W->>W: the model and its fallbacks: offered, and on the plan
   W->>G: the same request with zeroDataRetention set, on Dalliance's AI_GATEWAY_API_KEY
   G-->>W: the stream
   W-->>M: the stream, passed through
   W->>G: after it ends: GET /v1/generation?id=…
-  W->>C: POST /gateway/report { userId, generationId, costUsd }
+  W->>C: POST /gateway/report { userId, generationId, costUsd, plan }
 ```
 
 1. The app's gateway client points at `<site>/api/ai` and sends the account's Convex JWT as its key.
-2. The proxy only serves `language-model` and `config`, the model list. For a model call it asks `/gateway/authorize` on Convex, passing the JWT and `AUTH_PROXY_SECRET`. Convex reads the user from the JWT and checks their plan: an active or trialing subscription, and credits left this period. The model list only needs a sign-in.
-3. It refuses a model that doesn't qualify for zero data retention or can't read images, sets the gateway's `zeroDataRetention` flag on the call, and sends it to `ai-gateway.vercel.sh/v4/ai/…` with Dalliance's key. It streams the answer back while keeping a copy. The model list comes back with only the qualifying models in it. See [Zero data retention](#zero-data-retention).
-4. After the response, in `after()`, it finds the generation id in the copy and asks the gateway's `GET /v1/generation` for its `total_cost`. That record lands a few seconds after the call ends, so it retries on 404 for up to 30 seconds. Then it posts the cost to `/gateway/report`.
-5. `usage:record` adds a row to `usage`, keyed by generation id so a repeat can't bill twice, and adds the cost to the user's `spend` row for the period. `billing:status` returns it, so Settings > Plan shows it live.
+2. The proxy only serves `language-model`, `config`, the model list, and its own `access`, the caller's plan and the listed models it can't run. For a model call it asks `/gateway/authorize` on Convex, passing the JWT, `AUTH_PROXY_SECRET`, and the caller's IP in `CLIENT_IP_HEADER`, set from Vercel's `x-real-ip`. Convex reads the user from the JWT and checks their plan: an active or trialing subscription with credits left this period, or else Starter credits left, claiming them on the first call (see [Starter](#starter)). It answers with the user and the effective plan, `pro` or `starter`. The model list and `access` only need a sign-in.
+3. It refuses a model that doesn't qualify for zero data retention or can't read images, and on Starter a model priced above the default (see [Models on each plan](#models-on-each-plan)), checking gateway fallbacks too. It sets the gateway's `zeroDataRetention` flag on the call, and sends it to `ai-gateway.vercel.sh/v4/ai/…` with Dalliance's key. It streams the answer back while keeping a copy. The model list comes back with only the qualifying models in it. See [Zero data retention](#zero-data-retention).
+4. After the response, in `after()`, it finds the generation id in the copy and asks the gateway's `GET /v1/generation` for its `total_cost`. That record lands a few seconds after the call ends, so it retries on 404 for up to 30 seconds. Then it posts the cost to `/gateway/report`, with the plan it authorized the call on.
+5. `usage:record` adds a row to `usage`, keyed by generation id so a repeat can't bill twice, and adds the cost to the user's `spend` row: the subscription's period for a Pro call, `starter` for a Starter call. A report without a plan, from a proxy older than Starter, goes by the subscription at the time. `billing:status` returns the totals, so Settings > Plan shows them live.
 6. With Show costs on, the app asks `usage:credits` for the generation ids of each run it just made, and shows "counting" until every row has landed. The query is live, so each row reaches the app as it's recorded. See [Credits per run](#credits-per-run).
 
 Users see credits, and the ledger keeps dollars. Each call's cost is stored exactly, in millionths of a dollar, as the gateway reported it. `CREDITS_PER_USD` on the deployment says how many credits a dollar of that cost uses, 100 unless set, so a credit is a cent of model use. A plan's credits per billing period are `POLAR_<PLAN>_CREDITS`, per plan key. Changing the rate reprices usage from then on, including what's already been spent this period, because the conversion happens when the totals are read. A period is the subscription's `currentPeriodStart`, so the total starts again when Polar renews it.
 
 Refusals come back in the gateway's error shape with the type `dalliance_account`, so the AI SDK shows the message as written. `authentication_error` would be replaced with the SDK's own text about API keys. Running out of credits is a 402, not a 429, because a 429 is retried and waiting won't help.
+
+## Starter
+
+An account without an active or trialing subscription runs on Starter: free credits, once, with no card. It isn't a Polar product. The grant is a row in the `grants` table in Convex: the user, `kind: 'starter'`, the credits, the normalized email, a keyed hash of the IP, and when.
+
+**When it's issued.** On the account's first model call, in `/gateway/authorize`. `usage:allowance` finds no paid plan and no grant and answers with `claim`, and `authorize` runs `grants:claimStarter`, then checks again. It's issued there rather than at sign-up for three reasons: it's the one place that knows the caller's real IP, set by the cloud site's model proxy from Vercel's `x-real-ip` behind `AUTH_PROXY_SECRET`, never by the app; it covers accounts made before Starter; and an account that never runs a prompt never takes up one of its IP's grants. `claimStarter` is an internal mutation, one transaction, so two calls at once can't both issue one.
+
+**Who gets one.** Checked in this order, in `ineligible()`:
+
+1. `STARTER_CREDITS` isn't 0.
+2. The email is verified. Signing in by link verifies every address.
+3. The address is valid, and its domain, or any domain it sits under, isn't on the disposable list. `disposableDomains.ts` vendors the [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) list, CC0, as a static file. It's never fetched at run time; the file says how to update it.
+4. No other account holds a Starter grant for the same normalized address: lowercased, without a `+tag`, and for Gmail without dots, with googlemail.com read as gmail.com. One grant per user and per address, ever, so deleting the account and signing up again gets nothing.
+5. The caller's IP is known. Without it there's no grant, and the call gets a 503 that says to try again or upgrade. Nothing is recorded, so the next call that carries an IP can claim.
+6. That IP has collected fewer than `STARTER_GRANTS_PER_IP` grants, 3 unless set, in the last 30 days. IPv4 counts by address, IPv6 by its /64. Only `HMAC-SHA-256(STARTER_IP_SECRET, address)` is stored, never the address, so the column can't be turned back into addresses by trying them all.
+
+An account that doesn't qualify gets a 402: "This account can't get free credits. Upgrade to Pro in Settings > Plan to run prompts." It doesn't say which rule, so the rules aren't a guide to getting around them. `billing:status` runs the email checks, which need no IP, so the app can say `available` before the first call, and `unavailable` when one already fails.
+
+**Spending it.** Starter calls count toward the `spend` row with period `starter`, apart from any paid period. Subscribing starts Pro fresh, and Starter's balance waits untouched. A Pro plan that ends, `canceled`, `past_due` or anything not active or trialing, falls back to what Starter has left, usually nothing. With none left, the refusal is the plan's own: "The last payment for your plan failed…" or "Your plan has ended…". Out of Starter credits without a plan is a 402: "You've used your 100 free credits. Upgrade to Pro in Settings > Plan to keep running prompts."
+
+A Pro account never claims a grant while it's paying, so one that cancels without having used Starter claims one on its next call, if it qualifies.
+
+## Models on each plan
+
+Pro runs every model the proxy offers. Starter runs the default model, `anthropic/claude-sonnet-5.5` (`DEFAULT_MODEL` in `packages/shared/src/cloud.ts`), and any offered model whose base input **and** output prices per token are both at or below the default's. `starterAllows()` in `apps/cloud/src/lib/plans.ts` holds the rule:
+
+- The prices come from the gateway's public `GET /v1/models`, `pricing.input` and `pricing.output`, the same list `zdr.ts` reads every ten minutes. Tiered, cached and regional prices are left out; the base price decides.
+- A model without both prices is Pro only. If the default model has no price, every other model is Pro only. The default is always allowed.
+- In November 2026 that kept 54 of 169 offered models for Pro: every Opus (4.5 to 5.5, $4 to $10 per million input tokens against Sonnet 5.5's $2), the `-fast` variants, GPT-5.5 and the `-pro` and `astra` OpenAI models, Sonnet 4.5 and 4.6, Gemini 4 Neon, and others. Every Gemini Flash, Haiku, Sonnet 5 and 5.5, GPT-6 Sol and Luna run on Starter.
+
+New models sort themselves by price, so the rule needs no list. A model priced the same as the default but better would still run on Starter; tighten the rule if that matters.
+
+The proxy refuses a Pro model on Starter with 403, type `dalliance_account`: "This model is on Dalliance Pro. Upgrade in Settings > Plan, or choose another model in the model picker." It checks the named model and every gateway fallback, `modelsOf()`, before calling the gateway.
+
+The app learns which models are locked from `GET /api/ai/access`, `{ plan, locked }` (`ModelAccess`), because the AI SDK's `getAvailableModels()` drops fields it doesn't know. The proxy stays the only place that enforces it. See [cloud.md](cloud.md#models).
 
 ## Credits per run
 
@@ -111,6 +149,8 @@ Zero data retention is not a HIPAA business associate agreement.
 - **Convex decides who pays.** The proxy bills the `userId` that `/gateway/authorize` returned for that JWT, never anything the app sent. `/gateway/authorize` and `/gateway/report` answer 404 without `AUTH_PROXY_SECRET`, so only the cloud site can ask or report. A JWT that Convex can't validate counts as signed out.
 - **A cut-off call is still billed.** The proxy doesn't pass the caller's abort on to the gateway. The gateway charges for a stream the client stopped reading, so the call runs to the end and gets recorded. Otherwise stopping just before the end would be free.
 - **The proxy never logs request or response bodies.** Its logs name the user, model and generation id only. Keep it that way: a logged prompt would break zero data retention on Dalliance's side.
+- **Starter grants are issued on the server only.** `claimStarter` is internal; only `/gateway/authorize` runs it, with the user from the JWT. The IP comes from `CLIENT_IP_HEADER`, which only the cloud site's proxies set, from Vercel's `x-real-ip`, and which Convex only reads on a request carrying `AUTH_PROXY_SECRET`. The app can't send one: the proxy builds Convex's headers itself.
+- **The IP is never stored.** Only an HMAC of it, keyed with `STARTER_IP_SECRET`, which lives on the deployment.
 - **Raw Convex errors never reach the app.** The proxy passes on Convex's messages for sign-in and plan problems and turns anything else into "Couldn't check your plan".
 
 ## Configuration
@@ -125,6 +165,9 @@ On the Convex deployment, besides the variables in [accounts.md](accounts.md#con
 | `POLAR_PRODUCT_PRO` | The Polar product id behind the `pro` plan |
 | `POLAR_PRO_CREDITS` | Credits the `pro` plan includes per billing period. Unset, calls are refused with "Credits aren't set up" |
 | `CREDITS_PER_USD` | Credits a dollar of model cost uses. Defaults to 100, a cent a credit |
+| `STARTER_CREDITS` | Credits in a new Starter grant. Defaults to 100, $1.00 of model cost at the default rate. 0 stops new grants. Grants already issued keep theirs |
+| `STARTER_GRANTS_PER_IP` | Starter grants one IP can collect in 30 days. Defaults to 3 |
+| `STARTER_IP_SECRET` | Keys the hash of the IP stored with each grant. `openssl rand -hex 32`. Unset, no Starter grant can be issued, and first calls get the 503 |
 
 On the cloud site, besides `CONVEX_SITE_URL` and `AUTH_PROXY_SECRET`: `AI_GATEWAY_API_KEY`, Dalliance's own AI Gateway key, and `CONVEX_URL`, the deployment's `.convex.cloud` URL, which `/api/config` gives the app. Without them, `/api/ai` and `/api/config` answer 503. `ZERO_DATA_RETENTION=off` is only for a team without a paid Vercel plan, and never for production, see [Zero data retention](#zero-data-retention).
 
@@ -152,6 +195,7 @@ The desktop app calls the backend through `cloudApi` in `packages/shared/src/clo
 - **`@polar-sh/sdk` stays on 0.x.** 1.0 changed its package exports, and `@convex-dev/polar` 0.9 imports paths 1.0 no longer has. Convex fails to bundle with `Could not resolve "@polar-sh/sdk/core.js"`.
 - **Webhook signing changed on 8 September 2026, and a patch covers it.** Endpoints made since then sign with the Standard Webhooks key, the base64 after `whsec_`. Older ones sign with the UTF-8 bytes of the whole secret. SDK 1.x tries both, 0.x only the older one, so every delivery failed with `No matching signature found`. `patches/@convex-dev__polar@0.9.2.patch` adds `validatePolarEvent()`: when the older check fails and the secret starts with `whsec_`, it checks the signature with the Standard Webhooks key, then signs the same body under the older key so the SDK parses it as before. A wrong key still gets 403. Drop the patch once the component supports SDK 1.x.
 - **The webhook's API version shapes the payloads**, and SDK 0.49 predates 2026-10. A delivery that passes the signature but fails with `SDKValidationError` in the Convex logs means the payload shape is newer than the SDK. Pick an older API version on the endpoint.
-- **A period can end slightly over.** The check happens before a call and the cost is known after, so the call that uses the last credits runs to the end. Calls made at the same time can each cross it. The next call after that is refused.
+- **A period can end slightly over.** The check happens before a call and the cost is known after, so the call that uses the last credits runs to the end. Calls made at the same time can each cross it. The next call after that is refused. Starter's credits work the same way.
+- **Starter needs the caller's IP.** `next dev` has no `x-real-ip`, so a cloud site running locally never claims a grant, and a first call on Starter gets the 503. Test Starter on a Vercel preview, or with a Pro plan in the sandbox.
 - **A call without a generation id or a cost isn't billed.** The proxy logs `not billed` with the user and model. Watch the cloud site's logs for it.
 - **One active subscription per user.** The component's `getCurrentSubscription` expects at most one subscription without an end date. Upgrades should change the plan in place rather than start a second one.

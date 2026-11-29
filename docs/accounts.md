@@ -1,6 +1,6 @@
 # Accounts
 
-A Dalliance account is what runs models in the app. Every model call goes through Dalliance Cloud's proxy on the account's token, against its plan, so the app can't run a prompt without one. This page covers signing in, on the service's side. [billing.md](billing.md) covers the plan and the proxy, and [cloud.md](cloud.md) the app's side.
+A Dalliance account is what runs models in the app. Every model call goes through Dalliance Cloud's proxy on the account's token, against its plan, so the app can't run a prompt without one. A new account starts on Starter, free credits with no card, so signing in is enough to try it. See [billing.md](billing.md#starter). This page covers signing in, on the service's side. [billing.md](billing.md) covers the plan and the proxy, and [cloud.md](cloud.md) the app's side.
 
 Three pieces take part:
 
@@ -60,9 +60,9 @@ If the browser can't open the app, as when the link is opened on a phone, the do
 - **Codes are one-time and bound to the app.** Redeeming one needs the PKCE verifier that only the main process holds. A wrong verifier or state consumes the code, so it can't be guessed at. A code expires after five minutes.
 - **Deep links from anywhere are harmless.** Any page can open `io.dalliance.app://`, but a code only redeems with the verifier from this app's own pending sign-in. That also stops a site from signing the app into the attacker's account.
 - **Every auth call goes through the cloud site.** The `proxyOnly()` plugin in `packages/backend/convex/auth.ts` answers 404 unless the request carries `AUTH_PROXY_SECRET` in `x-dalliance-proxy` (`PROXY_HEADER`). It fails closed: with the secret unset, nothing gets through. Only the JWKS stays public, because Convex and the model gateway fetch it to check tokens.
-- **Rate limits count real addresses.** The proxy sets `x-dalliance-client-ip` (`CLIENT_IP_HEADER`) from Vercel's `x-real-ip`, which Vercel overwrites on every request, and drops any value the caller sent. Better Auth counts limits by it and stores them in the database, since Convex isolates share no memory.
+- **Rate limits count real addresses.** The proxy sets `x-dalliance-client-ip` (`CLIENT_IP_HEADER`) from Vercel's `x-real-ip`, which Vercel overwrites on every request, and drops any value the caller sent. Better Auth counts limits by it and stores them in the database, since Convex isolates share no memory. The model proxy sets the same header the same way for `/gateway/authorize`, which caps Starter grants per address and stores only a keyed hash of it, see [billing.md](billing.md#starter).
 - **Only two origins are trusted.** `trustedOrigins` holds `SITE_URL` and `io.dalliance.app:/`. The desktop client sends `electron-origin`, which the plugin turns into the origin header.
-- **Email is the only way in.** There are no passwords and no social sign-in. Opening a link proves the address, so every account's email is verified, which billing relies on: a Polar customer must belong to the email it shows, see [billing.md](billing.md#security).
+- **Email is the only way in.** There are no passwords and no social sign-in. Opening a link proves the address, so every account's email is verified, which billing relies on: a Polar customer must belong to the email it shows, see [billing.md](billing.md#security). Starter grants need a verified email too, and go once per address, with `+tags` and Gmail's dots ignored.
 - **Links are short-lived and single use.** A link works once, for five minutes. Better Auth's rate limits apply to sending them, so an address can't be flooded.
 - **Sent emails don't stay.** The Resend component keeps what it sent, sign-in links included. `crons.ts` clears sent emails after a day.
 
@@ -123,4 +123,4 @@ In development, the plugin registers the Electron binary itself as the handler f
 
 ## What builds on it
 
-The Convex JWT that `/api/auth/convex/token` issues is what `Billing` in the main process sends to Convex, and what the model proxy passes to `/gateway/authorize` for Convex to check. See [billing.md](billing.md). `auth:me` in `packages/backend/convex/auth.ts` returns the signed-in user from that token.
+The Convex JWT that `/api/auth/convex/token` issues is what `Billing` in the main process sends to Convex, and what the model proxy passes to `/gateway/authorize` for Convex to check. That call is also where an account's Starter credits are issued, on its first model call. See [billing.md](billing.md). `auth:me` in `packages/backend/convex/auth.ts` returns the signed-in user from that token.

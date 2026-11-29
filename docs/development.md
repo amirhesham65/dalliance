@@ -10,7 +10,7 @@ cp apps/desktop/.env.example apps/desktop/.env
 pnpm dev
 ```
 
-The app runs models only through Dalliance Cloud, so running a prompt needs a Dalliance account with a plan. Sign in from Settings > Account. A development build talks to `https://cloud.dalliance.io` unless `DALLIANCE_CLOUD_URL` in `apps/desktop/.env` points it somewhere else, such as the cloud site running locally on `http://localhost:3200`. `electron/main.ts` loads that file only in development, and packaged builds ignore it. See [cloud.md](cloud.md), and [accounts.md](accounts.md#running-it-locally) for running the backend and the cloud site yourself.
+The app runs models only through Dalliance Cloud, so running a prompt needs a Dalliance account. A new one starts with free Starter credits, see [billing.md](billing.md#starter). Sign in from Settings > Account. A development build talks to `https://cloud.dalliance.io` unless `DALLIANCE_CLOUD_URL` in `apps/desktop/.env` points it somewhere else, such as the cloud site running locally on `http://localhost:3200`. `electron/main.ts` loads that file only in development, and packaged builds ignore it. See [cloud.md](cloud.md), and [accounts.md](accounts.md#running-it-locally) for running the backend and the cloud site yourself.
 
 `AI_GATEWAY_API_KEY` in the same file is only for the paid end-to-end test, which calls the gateway directly, see [testing.md](testing.md). The app itself never reads it.
 

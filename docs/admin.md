@@ -37,7 +37,7 @@ The range switch pushes `?days=` to the URL, so every view is a link and a reloa
 ## What the numbers mean
 
 - **Days** are UTC dates. A 7-day range is today and the six days before it.
-- **Paying plans** are active or trialing subscriptions, the ones that let someone run prompts. Trials are counted but bring no revenue.
+- **Paying plans** are active or trialing subscriptions. Accounts on Starter's free credits aren't counted. Trials are counted but bring no revenue.
 - **MRR** adds up active subscriptions' prices. Yearly plans count a twelfth of the price.
 - **Active users** made at least one model call in the range, or on that day in the chart.
 - **Model cost** is what the gateway charged, from the usage ledger, in dollars. Its share of revenue compares it with MRR scaled to the same number of days.

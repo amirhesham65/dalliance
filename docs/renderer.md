@@ -237,10 +237,10 @@ Settings is a screen of its own, not a dialog. `actions.openSettings(section?)` 
 
 | Section | Component | Holds |
 | --- | --- | --- |
-| Models | `ModelSettings` | `CloudStatus` for the account (sign in, choose a plan, or the credits left), with the privacy line from `CLOUD_RETENTION` in `lib/cloud.ts`, see [cloud.md](cloud.md#zero-data-retention). Then the model id, effort and Show costs |
+| Models | `ModelSettings` | `CloudStatus` for the account (sign in, choose a plan, the credits left, or Starter's free credits with Upgrade to Pro once they run low), with the privacy line from `CLOUD_RETENTION` in `lib/cloud.ts`, see [cloud.md](cloud.md#zero-data-retention). Then the model id, effort and Show costs |
 | Agent | `AgentSettings` | Approvals (package installs, shell and network code), cell names, suggested next prompts |
 | Python | `PythonSettings` | The managed environment and a Python path |
-| Account | `AccountSettings` | The Dalliance account, the plan and its credits. See [cloud.md](cloud.md) |
+| Account | `AccountSettings` | The Dalliance account, the plan and its credits, or Starter's free credits and the plans to upgrade to. See [cloud.md](cloud.md#starter-and-the-plan-in-the-app) |
 
 It sits over the area under the top bar with the screen below still mounted and `inert`, so the setup's step, the notebook's scroll and the resizable columns come back as they were. Command mode and the Cmd+number keys stay off while it's up. Esc goes back, unless a select or menu is open, or a text field has focus, which it leaves instead.
 
@@ -248,7 +248,7 @@ Changes save as they're made. Selects save on change. The model id and the Pytho
 
 ## First run and the start page
 
-`WelcomeScreen` in `components/welcome/Welcome.tsx` shows `Onboarding` until `settings.onboarded` is true, and `StartPage` after that. Onboarding has four steps: what a cell is, a Dalliance account, a Python, and a first notebook. The account step shows `CloudStatus`, and counts as done once the account is on a plan, see [cloud.md](cloud.md#signing-in). Skipping any step still sets `onboarded`. The start page offers new project, open project, new notebook, open notebook, the sample notebook, recent files, and the `STARTERS` prompts from `lib/notebook/samples.ts`. Help > Welcome opens it over the current notebook with `canReturn` set. New goes through `fresh()` in `welcome/start.ts`, which asks the main process to write the notebook as a file, and Open project asks for a folder first, then opens a notebook in it or starts one, so nothing the start page opens is unsaved. File > Open Project and the notebook tab's menu do the same, and the tab names the folder in use with `folderName()`.
+`WelcomeScreen` in `components/welcome/Welcome.tsx` shows `Onboarding` until `settings.onboarded` is true, and `StartPage` after that. Onboarding has four steps: what a cell is, a Dalliance account, a Python, and a first notebook. The account step shows `CloudStatus` and says new accounts start with free credits. It counts as done once the account is on Pro or has Starter credits, `cloudReady()`, see [cloud.md](cloud.md#starter-and-the-plan-in-the-app). Skipping any step still sets `onboarded`. The start page offers new project, open project, new notebook, open notebook, the sample notebook, recent files, and the `STARTERS` prompts from `lib/notebook/samples.ts`. Help > Welcome opens it over the current notebook with `canReturn` set. New goes through `fresh()` in `welcome/start.ts`, which asks the main process to write the notebook as a file, and Open project asks for a folder first, then opens a notebook in it or starts one, so nothing the start page opens is unsaved. File > Open Project and the notebook tab's menu do the same, and the tab names the folder in use with `folderName()`.
 
 New project opens `NewProjectDialog` in `components/app/`, rendered once in `App.tsx` over either screen and shown while the store's `newProject` is true. `askNewProject()` and `closeNewProject()` set it, from the start page, the notebook tab's menu and File > New Project. It asks for a name and shows where the project will go, from `projectsFolder()`, with Change… calling `chooseProjectsFolder()`. Create asks `confirmDiscard()` first, so nothing is made on disk when the user keeps their changes, then calls `createProject()`. A refused name stays in the dialog with the reason under the field. See [storage.md](storage.md#projects).
 
@@ -295,7 +295,7 @@ Without Electron there's no `window.dalliance`. `main.tsx` then checks the URL:
 | `/?demo` | A clinical trial notebook with results. The last cell asks a question when run. Verify finds the over-65 cell changed and the rest the same |
 | `/?demo&welcome` | The start page |
 | `/?demo&hero` | The notebook the website's hero capture shows: Kaplan-Meier curves and an adjusted hazard ratio, with a clean run log |
-| `/?demo&setup` | The first-run setup, signed out and with no Python. Sign in lands on the Pro plan after a moment |
+| `/?demo&setup` | The first-run setup, signed out and with no Python. Sign in lands on Starter's free credits after a moment |
 | `&update` added to any of these | The same, with the banner a newer release shows |
 | anything else | The app with no bridge. Runs fail with "Running cells needs the desktop app." |
 

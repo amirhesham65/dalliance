@@ -12,7 +12,7 @@ Never charged for on its own:
 - Exporting to HTML, PDF and `.ipynb`
 - Local data connectors. Only the stored credentials that scheduled runs need live on the service
 
-Whether there's a free tier, and what it includes, is an open decision. See [Open decisions](#open-decisions).
+There's a free tier, Starter: 100 credits once, with no card, on models priced like the default or below. See [billing.md](billing.md#starter).
 
 ## What to build, in order
 
@@ -40,8 +40,8 @@ Why this order:
 
 | Plan | Price | Includes |
 | --- | --- | --- |
-| Free | $0, if there is one | Undecided. See [Open decisions](#open-decisions) |
-| Pro | about $20 a month | Hosted models with monthly credits, share links, sync and history, a few scheduled runs |
+| Starter | $0 | 100 credits once, no card, one per person. The default model and cheaper ones; Opus-class and other premium models are Pro. Built, see [billing.md](billing.md#starter) |
+| Pro | about $20 a month | Every hosted model with monthly credits, share links, sync and history, a few scheduled runs |
 | Team | per seat | Pro, plus shared workspaces, pooled credits, admin, and SSO later |
 | Credit packs | one-off | More models, cloud kernel time and background agent runs |
 
@@ -51,6 +51,7 @@ Anything that costs us per use, like models, kernels and agent runs, is paid in 
 
 - **The credit rate.** 100 credits a dollar makes a credit a cent of model cost. 1,000 gives rounder numbers for small calls.
 - **The Pro allowance.** Measured model costs are about $0.29 a cell on Opus 5.5, $0.13 on Sonnet 5 and $0.05 on Gemini Flash. At $20 a month, the allowance and the default model decide the margin.
-- **A free tier.** The app can't run a prompt without a plan, so a free tier would have to include some credits. Whether to offer one, how many credits, and which models, is undecided.
+- **Starter's size.** 100 credits, $1.00 of model cost, is about seven cells on Sonnet 5.5 at the measured cost above. `STARTER_CREDITS` changes it for new grants without a release.
+- **Pro Annual**, with monthly credit windows, and whether unused credits roll over, capped.
 - **A free trial**, and whether it's credits or days.
 - **Reselling the gateway.** Check Vercel's AI Gateway terms allow metered resale through one key before launch.
