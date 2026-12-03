@@ -1,0 +1,94 @@
+---
+title: "Dalliance vs Claude Code and Cursor for scientific researchers"
+description: "Compare Dalliance, Claude Code, and Cursor for research data analysis: clickable assumptions, clean-start Verify, .ipynb handoff, and pricing."
+date: 2026-12-02
+author: "Amir Hesham"
+---
+
+import light from './dalliance-vs-claude-code-cursor-researchers/cover-light.webp'
+import dark from './dalliance-vs-claude-code-cursor-researchers/cover-dark.webp'
+
+export const cover = { light, dark, alt: "A glowing divider compass splitting swirling lines of light into a rigid geometric grid above and a smooth calibrated scientific curve below." }
+
+Claude Code and Cursor changed how software gets built. Give either tool a well-scoped engineering ticket, like fixing an API bug or adding a database migration, and it edits five files, runs the test suite, and shows you a clean diff.
+
+That success pushed plenty of PhDs, postdocs, and computational biologists to open Claude Code or Cursor next to a folder of assay CSVs and ask for a survival curve or a differential expression analysis. It works right up until the moment you need to defend the figure in a lab meeting or rerun the analysis during peer review.
+
+Software engineering and scientific analysis break in opposite ways. Here is an honest look at what Claude Code and Cursor still do better, and why researchers switch to Dalliance when the output is a scientific result rather than a pull request.
+
+## What Claude Code and Cursor get right
+
+If you are building a Python package, maintaining a bioinformatics pipeline, writing a Snakemake workflow, or shipping a web dashboard, Claude Code and Cursor are built for that job.
+
+Claude Code lives natively in your terminal, reads multi-file repositories, runs shell commands, edits code directly, and works cleanly with Git and CI pipelines. Cursor pairs an IDE with inline diffs, multi-file edits, and tight symbol navigation across large codebases. Both tools assume you are comfortable managing virtual environments, reading diffs line by line, and verifying correctness by running automated tests.
+
+For building software infrastructure in a lab, keep using them.
+
+## Why coding agents break down on scientific analysis
+
+A software task ends when the test suite turns green. A scientific analysis has no unit test for "did you handle missing plates and protocol deviations the right way?"
+
+### Code diffs hide statistical decisions
+
+Ask Claude Code or Cursor to compare treatment arms in a preclinical CSV, and it writes a Python script or edits a notebook cell in seconds. To review its work, you get a code diff.
+
+Catching a syntax crash in a diff is easy. Catching a quiet statistical fork is not. Did the script average technical wells per donor before running Welch's t-test, or did it pseudoreplicate raw wells? Did it drop `<LOD` strings with `dropna()` or substitute `LOD/2`? Did it measure survival from randomization or from first dose?
+
+Unless you read every pandas line carefully, a quiet modeling choice passes right into your manuscript table with exit code 0.
+
+Dalliance flips that interface around. You ask questions in plain English, one cell at a time. Right next to every answer, Dalliance states how it interpreted your question and underlines every assumption as a clickable control. Click an underlined assumption to switch a test, baseline, or exclusion rule, and the cell reruns on the spot. When a wrong reading would invalidate the answer, Dalliance pauses and asks before writing code. You can try clicking an underlined assumption yourself in the [live demo on dalliance.io](https://dalliance.io/#demo) before downloading anything.
+
+### Terminal environments vs zero-setup local Python
+
+Claude Code and Cursor assume you already maintain conda, `uv`, or `venv` environments, resolve broken wheel installs, and wire up Jupyter kernels yourself. For a computational postdoc, that is routine. For a wet-lab biologist, pharmacologist, or clinician-scientist working on de-identified preclinical cohorts, fighting Python PATH errors kills half an afternoon before the first plot renders.
+
+Dalliance runs natively on Mac and Windows across x64 and Arm machines with local Python managed inside the app. You open a folder of CSV or Excel files, ask your question in plain English, and Dalliance runs real local Python, fixes its own tracebacks before showing output, and inspects the charts it draws to catch clipped labels or unreadable axes.
+
+### Stale state and clean-start verification
+
+In a regular notebook edited by an IDE agent, nothing stops cell 7 from reading a stale variable computed by an outdated cell 2. Six months later, when Reviewer 2 asks for a sensitivity check, hitting Run All often produces either a dependency error or a slightly different bootstrap confidence interval because an unseeded random call drifted.
+
+Dalliance tracks the live Python runtime before every cell and marks downstream cells stale whenever an earlier cell changes. Project-level study rules, such as primary endpoints and exclusion criteria, live in a persistent brief that the assistant reads before every cell.
+
+Before submitting a paper, one-click Verify restarts Python from a clean start, reruns every cell from top to bottom with zero AI calls, flags unseeded random calls, and highlights any cell whose output changed. Every save writes a standard Jupyter `.ipynb` file pinning package versions and data file fingerprints. Any PI, biostatistician, or journal reviewer opens the notebook directly in Jupyter or on GitHub without installing Dalliance, and saved cells rerun locally forever even with zero credits or no subscription.
+
+### Local privacy and multi-model choice without wiring API keys
+
+Your raw spreadsheets, notebooks, and Python execution stay on your computer, and Dalliance sends zero desktop telemetry, meaning no analytics, crash reports, or usage data. On each prompt, only your question and what the assistant reads go through Dalliance Cloud to the model provider. That covers column names, up to 15 rows of printed tables, charts it draws, and files it opens. Dalliance does not offer a HIPAA BAA today, so stick to wet-lab, preclinical, genomics, biostatistics, and de-identified data.
+
+Unlike a single-vendor terminal agent, Dalliance gives you 18+ frontier models across Claude, Gemini, GPT, and 15+ more in one notebook, with Claude Sonnet 5.5 as the default and Opus-class models included on Pro. If one model misses a subtle mixed-effects structure, you switch models on the next cell without reconfiguring credentials or switching apps.
+
+## Feature comparison
+
+| Capability | Dalliance | Claude Code | Cursor |
+| --- | --- | --- | --- |
+| Built for multi-file software repos and Git PRs | — | ✓ | ✓ |
+| Local Python execution without terminal setup | ✓ | — | — |
+| Underlined clickable statistical assumptions | ✓ | — | — |
+| Stops and asks before high-impact analytic forks | ✓ | — | — |
+| Automatic stale-cell tracking across notebook state | ✓ | — | — |
+| One-click clean-start Verify rerun with zero AI calls | ✓ | — | — |
+| Automatic package version and data file fingerprints | ✓ | — | — |
+| Built-in chart visual self-check | ✓ | — | — |
+| Standard `.ipynb` reruns free with no subscription | ✓ | — | — |
+| Zero desktop app telemetry | ✓ | — | — |
+| 18+ frontier models across Claude, Gemini, and GPT | ✓ | — | ✓ |
+
+## Pricing built for academic and lab budgets
+
+Developer subscriptions rarely match how university procurement and grant reimbursements work across the US, Canada, Europe, and the GCC. Dalliance keeps pricing simple and invoice-ready:
+
+- **Starter at $0.** 100 one-time credits on verified email sign-up, no credit card required. Covers about one 6-to-8-cell analysis on Claude Sonnet 5.5 at roughly 13 credits per cell. Models priced at or below Sonnet 5.5, local Python setup, clickable assumptions, Verify, and `.ipynb` export are included, and saved notebooks rerun free forever.
+- **Pro Monthly at $19.99/month.** 1,000 credits per month across 18+ frontier models including Opus-class models. Cancel any time in the app.
+- **Pro Annual at $199/year.** $16.58/month effective with two months free, 1,000 credits per month with rollover up to a 2,000-credit cap so quiet bench weeks carry forward to manuscript deadlines. Billed via Polar on a single annual PDF invoice with fields for institution name, VAT number, and billing address lines for department or grant codes.
+- **Lab Pack at $799/year for 5 seats.** Manual invoice option for labs and research groups.
+
+## Which tool belongs in your workflow
+
+Use Claude Code or Cursor when you are writing software: building Nextflow pipelines, shipping internal lab tools, or refactoring a multi-file Python library with automated tests.
+
+Use Dalliance when you are doing scientific data analysis: turning raw wet-lab plates, genomics tables, or preclinical cohorts into audited figures and `.ipynb` notebooks that your PI, biostatistician, and Reviewer 2 can inspect and rerun six months later.
+
+## Test Dalliance on a real dataset today
+
+Compare the workflow on one of your own CSVs before paying a dollar. Download [Dalliance Starter for $0](https://dalliance.io/) with 100 free credits on verified email sign-up and no credit card, and confirm that saved notebooks rerun locally for free forever. When you are ready for monthly capacity across 18+ frontier models, **Pro Annual is $199/year** with 1,000 credits per month, rollover up to a 2,000-credit cap, and a single Polar PDF invoice for grant reimbursement. Buying for a research group? Request the **5-seat Lab Pack at $799/year** via invoice at [dalliance.io](https://dalliance.io/).
