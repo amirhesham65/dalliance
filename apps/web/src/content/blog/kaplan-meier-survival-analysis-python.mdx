@@ -1,0 +1,132 @@
+---
+title: "How to run Kaplan-Meier survival curves and log-rank tests in Python"
+description: "Run Kaplan-Meier curves, Greenwood 95% CIs, and Mantel-Cox log-rank tests in Python, audit clock-start and censoring forks, with verified files."
+date: 2026-12-02
+author: "Amir Hesham"
+samples: [preclinical_survival_cohort.csv, kaplan_meier_verified.ipynb]
+---
+
+import light from './kaplan-meier-survival-analysis-python/cover-light.webp'
+import dark from './kaplan-meier-survival-analysis-python/cover-dark.webp'
+import kaplan_meier_curve from './kaplan-meier-survival-analysis-python/kaplan_meier_curve.png'
+
+export const cover = { light, dark, alt: "A luminous glass hourglass resting on snow beneath two descending stepped ribbons of engraved light diverging across a dark starry sky." }
+
+Drawing a Kaplan-Meier survival curve in Python is straightforward, yet three quiet choices can shift median survival by five full days on the exact same preclinical cohort: when the survival clock starts, whether animals with dosing deviations stay in the primary analysis, and whether censored animals are handled properly instead of dropped from the table.
+
+**Download the verified files for this recipe:** [preclinical_survival_cohort.csv](/samples/kaplan-meier-survival-analysis-python/preclinical_survival_cohort.csv) (120 mice, SHA-256 `88373f498dad`) and [kaplan_meier_verified.ipynb](/samples/kaplan-meier-survival-analysis-python/kaplan_meier_verified.ipynb) (executed clean-start with zero errors).
+
+## Plain-English prompt walkthrough
+
+Drop `preclinical_survival_cohort.csv` into your local Dalliance workspace and write one plain-English question:
+
+> Compute Kaplan-Meier survival curves with 95% Greenwood confidence intervals and a two-sided Mantel-Cox log-rank test comparing Drug_Z vs Vehicle in `preclinical_survival_cohort.csv`, and check how clock start (randomization vs first dose), Per-Protocol filtering, or dropping censored mice changes median survival and p-values.
+
+Dalliance reads the 120-row preclinical cohort locally first. Cell 2 summarizes both arms before plotting a single step: `Drug_Z` has `60` mice with `45` events, `15` right-censored animals, and `4` protocol deviations; `Vehicle` has `60` mice with `54` events, `6` right-censored animals, and `3` protocol deviations.
+
+Right beside every output, Dalliance prints how it interpreted your question and underlines each modeling choice as a clickable control. You can click an underlined survival assumption yourself right now in the [interactive demo on dalliance.io](https://dalliance.io/#demo) without downloading anything. Switching time zero from randomization to first dose or toggling Intention-to-Treat vs Per-Protocol reruns the curve and log-rank test immediately.
+
+## The analytical forks that move median survival
+
+Here is the clean-start Kaplan-Meier figure generated in Cell 6 of `kaplan_meier_verified.ipynb`, complete with shaded 95% Greenwood confidence intervals, `+` right-censoring ticks, and the horizontal median-survival reference line at `0.50`:
+
+<Figure src={kaplan_meier_curve} alt="Kaplan-Meier survival curves for Drug_Z vs Vehicle with 95% Greenwood confidence intervals" />
+
+Under the primary Intention-to-Treat analysis measured from randomization, numbers at risk at Days `0, 15, 30, 45, 60` are `60, 55, 42, 26, 11` for `Drug_Z` and `60, 48, 30, 3, 2` for `Vehicle`. Now look at what happens across all four modeling paths in Cell 4:
+
+| Analytical fork | n (Drug_Z) | n (Vehicle) | Median Drug_Z (days) | Median Vehicle (days) | Median diff (days) | Log-rank chi2 | Two-sided log-rank p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Primary: ITT, clock from randomization | 60 | 60 | 43.0 | 31.0 | +12.0 | 23.59 | 1.19e-06 |
+| Fork A: ITT, clock from first dose | 60 | 60 | 38.0 | 29.0 | +9.0 | 17.97 | 2.24e-05 |
+| Fork B: Per-Protocol (excl 7 deviated) | 56 | 57 | 44.0 | 31.0 | +13.0 | 27.55 | 1.53e-07 |
+| Fork C: Mistake, drop censored mice | 45 | 54 | 40.0 | 30.0 | +10.0 | 18.44 | 1.75e-05 |
+
+Every fork alters the headline numbers you put into a manuscript abstract:
+
+- **Clock start moves median survival by 5 days on `Drug_Z`.** Because `Drug_Z` has a 5-day dosing lead-in compared to 2 days in `Vehicle`, switching time zero from randomization to first dose drops `Drug_Z` median survival from `43.0` to `38.0` days, narrows the survival advantage from `+12.0` days to `+9.0` days, and shifts the log-rank p-value by an order of magnitude from `1.19e-06` to `2.24e-05`.
+- **Per-Protocol vs Intention-to-Treat changes both sample size and effect size.** Removing the `7` animals with dosing deviations (`4` in `Drug_Z`, `3` in `Vehicle`) lifts `Drug_Z` median survival from `43.0` to `44.0` days (`+13.0` days over `Vehicle`) and strengthens the log-rank chi-square from `23.59` to `27.55` (`p = 1.53e-07`). Keeping ITT primary and reporting Per-Protocol right below it answers Reviewer 2 before they ask.
+- **Dropping censored animals biases survival downward.** Filtering `df[df["event_observed"] == 1]` is one of the most common coding errors in survival scripts. Because `Drug_Z` has `15` mice still alive at Day 60 or censored for non-tumor causes (vs `6` in `Vehicle`), discarding them throws away your longest-surviving treated animals, cuts `Drug_Z` median survival from `43.0` down to `40.0` days, and shrinks the apparent treatment gap to `+10.0` days.
+
+## Copyable Python code from the verified notebook
+
+This pure NumPy and SciPy block from Cell 4 of `kaplan_meier_verified.ipynb` computes exact Kaplan-Meier estimates, Greenwood 95% confidence bounds, and the Mantel-Cox log-rank test with zero external survival libraries required:
+
+```python
+import hashlib
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+csv_path = "preclinical_survival_cohort.csv"
+sha = hashlib.sha256(open(csv_path, "rb").read()).hexdigest()[:12]
+df = pd.read_csv(csv_path)
+print(f"File: {csv_path} | Rows: {len(df)} | SHA-256: {sha}")
+
+def kaplan_meier(times, events):
+    t = np.asarray(times, dtype=float)
+    e = np.asarray(events, dtype=int)
+    uniq_t = np.sort(np.unique(t))
+    out_t, surv, ci_lo, ci_hi = [0.0], [1.0], [1.0], [1.0]
+    n_at_risk, s_curr, var_sum = len(t), 1.0, 0.0
+    for ti in uniq_t:
+        d_i = int(((t == ti) & (e == 1)).sum())
+        c_i = int(((t == ti) & (e == 0)).sum())
+        if d_i > 0:
+            s_curr *= (1.0 - d_i / n_at_risk)
+            if n_at_risk > d_i:
+                var_sum += d_i / (n_at_risk * (n_at_risk - d_i))
+            se = s_curr * np.sqrt(var_sum)
+            out_t.append(float(ti))
+            surv.append(float(s_curr))
+            ci_lo.append(float(max(0.0, s_curr - 1.96 * se)))
+            ci_hi.append(float(min(1.0, s_curr + 1.96 * se)))
+        n_at_risk -= (d_i + c_i)
+    if out_t[-1] < uniq_t[-1]:
+        out_t.append(float(uniq_t[-1]))
+        surv.append(surv[-1])
+        ci_lo.append(ci_lo[-1])
+        ci_hi.append(ci_hi[-1])
+    med = next((ti for ti, si in zip(out_t, surv) if si <= 0.5), np.nan)
+    return np.array(out_t), np.array(surv), np.array(ci_lo), np.array(ci_hi), med
+
+def logrank_test(t1, e1, t2, e2):
+    t1, e1 = np.asarray(t1, float), np.asarray(e1, int)
+    t2, e2 = np.asarray(t2, float), np.asarray(e2, int)
+    ev_times = np.sort(np.unique(np.concatenate([t1[e1 == 1], t2[e2 == 1]])))
+    O1 = E1 = V1 = 0.0
+    for ti in ev_times:
+        n1, n2 = int((t1 >= ti).sum()), int((t2 >= ti).sum())
+        n = n1 + n2
+        if n <= 1:
+            continue
+        d1 = int(((t1 == ti) & (e1 == 1)).sum())
+        d2 = int(((t2 == ti) & (e2 == 1)).sum())
+        d = d1 + d2
+        O1 += d1
+        E1 += n1 * d / n
+        V1 += (n1 * n2 * d * (n - d)) / (n * n * (n - 1))
+    chi2 = ((O1 - E1) ** 2) / V1
+    return float(chi2), float(stats.chi2.sf(chi2, df=1))
+
+z = df[df["arm"] == "Drug_Z"]
+v = df[df["arm"] == "Vehicle"]
+_, _, _, _, med_z = kaplan_meier(z["time_from_randomization_days"], z["event_observed"])
+_, _, _, _, med_v = kaplan_meier(v["time_from_randomization_days"], v["event_observed"])
+chi2, p = logrank_test(
+    z["time_from_randomization_days"], z["event_observed"],
+    v["time_from_randomization_days"], v["event_observed"],
+)
+print(f"Median survival: Drug_Z = {med_z:.1f} d, Vehicle = {med_v:.1f} d | Log-rank chi2 = {chi2:.2f}, p = {p:.2e}")
+```
+
+The complete plotting cell with censoring ticks and 95% confidence ribbons is ready to run inside [kaplan_meier_verified.ipynb](/samples/kaplan-meier-survival-analysis-python/kaplan_meier_verified.ipynb).
+
+## Clean-start Verify proof
+
+Every median, confidence band, and log-rank p-value above comes from a clean-start run of `kaplan_meier_verified.ipynb` on Python `3.14.7`, `numpy 2.5.5`, `pandas 3.1.2`, `scipy 1.18.1`, and `matplotlib 3.11.2`, reading `preclinical_survival_cohort.csv` with SHA-256 prefix `88373f498dad`.
+
+In Dalliance, one-click Verify restarts Python from scratch, reruns every cell in order with zero AI calls, and flags any cell whose output changed. Every save writes a standard Jupyter `.ipynb` file on your Mac or Windows machine across x64 and Arm processors, pinning package versions and data file fingerprints with zero desktop telemetry. Saved cells rerun locally forever even with no credits or no subscription. Note that Dalliance does not offer a HIPAA BAA today, so keep your survival analyses focused on preclinical cohorts, wet-lab models, biostatistics, and de-identified research datasets.
+
+## Run Kaplan-Meier survival curves on your own CSV
+
+Try this recipe on a real preclinical survival sheet with [Dalliance Starter for $0](https://dalliance.io/), giving you 100 one-time credits on verified email sign-up, no credit card required, and saved notebooks that rerun locally for free forever. Need regular monthly analysis across 18+ frontier models? **Pro Annual is $199/year** with two months free, 1,000 credits per month, rollover up to a 2,000-credit cap, and a single Polar PDF invoice ready for grant or university reimbursement.
