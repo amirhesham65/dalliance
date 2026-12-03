@@ -1,0 +1,129 @@
+---
+title: "How to normalize 96-well plate reader data to controls in Python"
+description: "Normalize multi-plate 96-well assay data in Python, catch contaminated blanks, compute Z'-factor QC, and download a verified notebook and CSV."
+date: 2026-12-02
+author: "Amir Hesham"
+samples: [plate_reader_96well.csv, plate_normalization_verified.ipynb]
+---
+
+import light from './plate-reader-normalization-python/cover-light.webp'
+import dark from './plate-reader-normalization-python/cover-dark.webp'
+import plate_normalization from './plate-reader-normalization-python/plate_normalization.png'
+
+export const cover = { light, dark, alt: "An etched 96-well microplate floating in dark space, turning uneven light streams on the left into parallel calibrated rays on the right." }
+
+Normalizing two 96-well plates in Excel looks harmless until you drag a blank-subtraction formula across the wrong row, average a splashed blank well into your baseline, or pool raw absorbance across two plates whose reader gain drifted by 30%. One quiet spreadsheet slip inflates your compound error bars five-fold and shifts active hits without throwing a single error message.
+
+**Download the verified files for this recipe:** [plate_reader_96well.csv](/samples/plate-reader-normalization-python/plate_reader_96well.csv) (192 wells across 2 plates, SHA-256 `1c5a2481b222`) and [plate_normalization_verified.ipynb](/samples/plate-reader-normalization-python/plate_normalization_verified.ipynb) (executed clean-start with zero errors).
+
+## Plain-English prompt walkthrough
+
+Place `plate_reader_96well.csv` inside your local Dalliance workspace and write one plain-English prompt:
+
+> Normalize `plate_reader_96well.csv` across Plate_1 and Plate_2 to controls, check blank wells for contamination, compute each plate's Z'-factor, and compare per-plate median-blank normalization against mean-blank and pooled-plate normalization.
+
+Dalliance reads all 192 rows locally across `Plate_1` and `Plate_2`, each containing 8 `Blank` wells, 12 `Vehicle` wells, 12 `Pos_Ctrl` wells, and 64 test wells spanning `Cmpd_1` through `Cmpd_8` (8 wells per compound on each plate).
+
+Before summarizing compound rankings, Dalliance checks plate baselines and prints its control audit. `Plate_2` shows a clear upward baseline and gain shift: its `Vehicle` mean is `1.6684 OD` with a median blank of `0.1934 OD`, compared to `Plate_1` at `1.2159 OD` with a median blank of `0.0837 OD`. At the same time, Cell 2 flags one contaminated blank well on `Plate_1`: well `A1` reads `0.6240 OD`, pulling `Plate_1`'s mean blank up from `0.0837 OD` to `0.1505 OD` (`SD = 0.1913`).
+
+Next to every result, Dalliance underlines its normalization choices as clickable controls, such as median vs mean blank subtraction or per-plate vs pooled scaling. You can try clicking an underlined assumption yourself in the [live demo on dalliance.io](https://dalliance.io/#demo) before installing the app.
+
+## Plate QC and the normalization forks that distort hits
+
+First, check whether each plate's assay window is even usable by computing the Z'-factor (`1 - 3 * (sd_vehicle + sd_pos) / |mean_vehicle - mean_pos|`):
+
+| Plate | Vehicle mean (OD450) | Pos_Ctrl mean (OD450) | Z'-factor |
+| --- | --- | --- | --- |
+| Plate_1 | 1.2159 | 0.2228 | 0.7569 |
+| Plate_2 | 1.6684 | 0.3694 | 0.8337 |
+
+Both plates score comfortably above the `0.50` screening threshold (`0.7569` on `Plate_1` and `0.8337` on `Plate_2`), confirming strong separation between negative and positive controls even though the two plates sit at different raw optical densities.
+
+<Figure src={plate_normalization} alt="Comparison of raw OD450 plate drift against clean per-plate median-blank normalization" />
+
+Now look at how three everyday normalization choices change both compound activity and replicate spread across all 16 wells per compound:
+
+| Condition | Per-plate median blank (% Vehicle) | Clean SD | Per-plate mean blank (% Vehicle) | Pooled mean blank (% Vehicle) | Pooled SD | Per-plate % inhibition |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cmpd_1 | 92.12 | 3.92 | 91.88 | 91.89 | 17.59 | 8.96 |
+| Cmpd_2 | 80.35 | 3.56 | 79.73 | 79.82 | 16.00 | 22.36 |
+| Cmpd_3 | 59.14 | 2.03 | 57.86 | 58.00 | 12.50 | 46.49 |
+| Cmpd_4 | 43.58 | 2.93 | 41.84 | 41.89 | 9.42 | 64.18 |
+| Cmpd_5 | 27.85 | 2.45 | 25.56 | 26.00 | 9.14 | 82.08 |
+| Cmpd_6 | 18.76 | 4.43 | 16.20 | 16.58 | 8.16 | 92.42 |
+| Cmpd_7 | 102.28 | 6.10 | 102.37 | 102.23 | 18.74 | -2.59 |
+| Cmpd_8 | 52.03 | 4.55 | 50.54 | 50.65 | 11.74 | 54.58 |
+
+Three practical traps stand out immediately:
+
+- **Pooling raw OD across plates wrecks precision.** Because `Plate_2` runs roughly 37% higher on raw `Vehicle` OD than `Plate_1`, normalizing both plates against one pooled control average blows up replicate SD across every compound. On `Cmpd_3`, clean per-plate SD is `2.03%`, while pooled SD jumps six-fold to `12.50%`. On `Cmpd_1`, SD jumps from `3.92%` to `17.59%`.
+- **Averaging a splashed blank biases every hit downward.** Keeping well `A1` (`0.6240 OD`) inside a mean blank on `Plate_1` over-subtracts `0.067 OD` from every sample on that plate. Look at `Plate_1` alone for `Cmpd_5`: median blank gives `27.39%` of Vehicle, whereas the contaminated mean blank pulls it down to `22.84%`, a 4.55-point error on an active hit. Using the per-plate median blank neutralizes single-well splashes automatically while flagging `A1` in your QC log.
+- **`% of Vehicle` vs `% inhibition` changes how you read potency.** Because `Pos_Ctrl` retains residual signal (`0.2228 OD` on `Plate_1` and `0.3694 OD` on `Plate_2`), a compound reading `18.76%` of Vehicle (`Cmpd_6`) actually achieves `92.42%` inhibition when scaled between `Vehicle` (`0%`) and `Pos_Ctrl` (`100%`). Reporting both columns side by side keeps biologists and chemists aligned on the same scale.
+
+## Copyable Python code from the verified notebook
+
+This is the exact QC and normalization block executed in Cells 2 and 4 of `plate_normalization_verified.ipynb`:
+
+```python
+import hashlib
+import numpy as np
+import pandas as pd
+
+csv_path = "plate_reader_96well.csv"
+sha = hashlib.sha256(open(csv_path, "rb").read()).hexdigest()[:12]
+df = pd.read_csv(csv_path)
+print(f"File: {csv_path} | Rows: {len(df)} | Plates: {df['plate_id'].nunique()} | SHA-256: {sha}")
+
+# Flag contaminated blank wells (> 0.1 OD from plate median)
+blanks = df[df["well_type"] == "Blank"].copy()
+blank_med = blanks.groupby("plate_id")["raw_od450"].transform("median")
+bad_blanks = blanks[(blanks["raw_od450"] - blank_med).abs() > 0.1]
+print("Flagged blank outliers:\n", bad_blanks[["plate_id", "well", "raw_od450"]].to_string(index=False))
+
+# Compute Z'-factor per plate
+for pid, g in df.groupby("plate_id"):
+    veh = g.loc[g["well_type"] == "Vehicle", "raw_od450"]
+    pos = g.loc[g["well_type"] == "Pos_Ctrl", "raw_od450"]
+    z_prime = 1.0 - 3.0 * (veh.std(ddof=1) + pos.std(ddof=1)) / abs(veh.mean() - pos.mean())
+    print(f"{pid}: Z'-factor = {z_prime:.4f}")
+
+def normalize_plates(data, blank_stat="median", per_plate=True):
+    d = data.copy()
+    if per_plate:
+        out = []
+        for pid, g in d.groupby("plate_id"):
+            g = g.copy()
+            b_vals = g.loc[g["well_type"] == "Blank", "raw_od450"]
+            b = b_vals.median() if blank_stat == "median" else b_vals.mean()
+            g["net_od"] = g["raw_od450"] - b
+            veh_mean = g.loc[g["well_type"] == "Vehicle", "net_od"].mean()
+            pos_mean = g.loc[g["well_type"] == "Pos_Ctrl", "net_od"].mean()
+            g["pct_vehicle"] = 100.0 * g["net_od"] / veh_mean
+            g["pct_inhibition"] = 100.0 * (veh_mean - g["net_od"]) / (veh_mean - pos_mean)
+            out.append(g)
+        return pd.concat(out, ignore_index=True)
+    b = d.loc[d["well_type"] == "Blank", "raw_od450"].mean()
+    d["net_od"] = d["raw_od450"] - b
+    d["pct_vehicle"] = 100.0 * d["net_od"] / d.loc[d["well_type"] == "Vehicle", "net_od"].mean()
+    return d
+
+norm_clean = normalize_plates(df, blank_stat="median", per_plate=True)
+summary = norm_clean[norm_clean["well_type"] == "Sample"].groupby("condition").agg(
+    pct_vehicle_mean=("pct_vehicle", "mean"),
+    pct_vehicle_sd=("pct_vehicle", "std"),
+    pct_inhibition_mean=("pct_inhibition", "mean"),
+).round(2)
+print(summary.to_string())
+```
+
+The side-by-side before-and-after plotting cell lives inside [plate_normalization_verified.ipynb](/samples/plate-reader-normalization-python/plate_normalization_verified.ipynb).
+
+## Clean-start Verify proof
+
+Every output above comes from a clean-start run of `plate_normalization_verified.ipynb` on Python `3.14.7`, `numpy 2.5.5`, `pandas 3.1.2`, `scipy 1.18.1`, and `matplotlib 3.11.2`, reading `plate_reader_96well.csv` with SHA-256 prefix `1c5a2481b222`.
+
+In Dalliance, one-click Verify restarts Python from scratch, reruns every cell in order with zero AI calls, and highlights any cell whose output changed. Notebooks save as standard `.ipynb` files on your Mac or Windows machine across x64 and Arm processors, pinning package versions and data file fingerprints with zero desktop telemetry. Saved cells rerun locally forever with no credits or active subscription. Note that Dalliance does not offer a HIPAA BAA today, so keep your work focused on wet-lab, preclinical, genomics, biostatistics, and de-identified assay plates.
+
+## Normalize your next plate export without Excel formulas
+
+Run this workflow on your own plate CSV with [Dalliance Starter for $0](https://dalliance.io/): 100 one-time credits on verified email sign-up, no credit card required, and saved notebooks that rerun locally for free forever. Ready for regular screening runs across 18+ frontier models? **Pro Annual is $199/year** with two months free, 1,000 credits per month, rollover up to a 2,000-credit cap, and a single Polar PDF invoice built for university or lab reimbursement.
