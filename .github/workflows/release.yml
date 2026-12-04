@@ -36,7 +36,7 @@ jobs:
       - run: pnpm turbo run lint typecheck test
       - run: pnpm --filter @dalliance/desktop dist:mac --publish never
       # The zip and its blockmap are what electron-updater will download once releases are signed. See docs/releasing.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mac
           path: |
@@ -65,7 +65,7 @@ jobs:
       - run: pnpm --filter @dalliance/desktop test
       # One installer per architecture: Dalliance-Setup-x64.exe and Dalliance-Setup-arm64.exe
       - run: pnpm --filter @dalliance/desktop dist:win
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
